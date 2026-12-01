@@ -375,8 +375,9 @@ td .ep { color: var(--ink-2); }
       <span class="fact"><b>6</b> SkyLink systems behind one gateway</span>
       <span class="fact"><b>7</b> gateway keys, one per caller</span>
       <span class="fact"><b>4</b> read-only MCP tools</span>
+      <span class="fact"><b>1</b> model given tools, for staff</span>
       <span class="fact"><b>1</b> program that writes</span>
-      <span class="fact">checked against commit <b>bb8d25c</b> · 26 Nov 2026</span>
+      <span class="fact">checked against commit <b>9fc2633</b> · 30 Nov 2026</span>
     </div>
   </header>
 
@@ -415,7 +416,7 @@ td .ep { color: var(--ink-2); }
         <div class="canvas" id="canvas">
           <svg id="map" role="group" aria-labelledby="map-title map-desc">
             <title id="map-title">The SkyLink care platform, part by part</title>
-            <desc id="map-desc">People on the left reach two doors, care-api and care-mcp. Behind them, PostgreSQL holds the case files that every program shares. care-worker holds the coordinator with its supervisor and five specialists; care-executor is the only program that writes to SkyLink; care-ingest reads the NOC’s announcements. On the right, one gateway with a key per caller stands in front of SkyLink’s six systems. Above, the model provider, reached only through the LLM gateway.</desc>
+            <desc id="map-desc">People on the left reach two doors, care-api and care-mcp. Behind them, PostgreSQL holds the case files that every program shares. care-worker holds the coordinator with its supervisor and five specialists; care-executor is the only program that writes to SkyLink; care-ingest reads the NOC’s announcements. On the right, one gateway with a key per caller stands in front of SkyLink’s six systems. Above, the model provider, reached only through the LLM gateway: from care-worker for customers’ messages, and from care-api for the staff desk’s assistant, which takes its tools from care-mcp like any other client.</desc>
           </svg>
           <div id="seq" hidden></div>
           <div class="zoom" id="zoom">
@@ -433,7 +434,7 @@ td .ep { color: var(--ink-2); }
 
   <section class="wrap section" id="calls" aria-labelledby="calls-h">
     <h2 id="calls-h">Every call, and the key it is made with</h2>
-    <p class="prose">The specialists, the executor, the radio and the enquiry window reach SkyLink’s systems through one gateway, each with a key of its own. The coordinator’s two model calls go through the LLM gateway. Choose a call to see its path on the map.</p>
+    <p class="prose">The specialists, the executor, the radio and the enquiry window reach SkyLink’s systems through one gateway, each with a key of its own. The coordinator’s two model calls go through the LLM gateway, and so do the turns of the staff desk’s assistant in care-api, whose only tools are the enquiry window’s. Choose a call to see its path on the map.</p>
     <div class="filter">
       <div class="seg" id="calls-filter" role="group" aria-label="Which calls to list">
         <button type="button" data-f="tools" aria-pressed="true">Tool calls</button>
@@ -452,7 +453,7 @@ td .ep { color: var(--ink-2); }
 
   <section class="wrap section" id="keys" aria-labelledby="keys-h">
     <h2 id="keys-h">Who holds which key</h2>
-    <p class="prose">The gateway turns each key into a fixed set of scopes. Each program is started with only its own callers’ keys, so a fault in one cannot borrow another’s powers. The front desk holds no key at all, and the coordinator’s four keys are all read-only.</p>
+    <p class="prose">The gateway turns each key into a fixed set of scopes. Each program is started with only its own callers’ keys, so a fault in one cannot borrow another’s powers. The front desk holds no gateway key at all: for its staff assistant it holds the model’s key and the enquiry window’s client key, and reaches SkyLink only through that window. The coordinator’s four keys are all read-only.</p>
     <div class="tbl-wrap">
       <table class="keys">
         <thead id="keys-head"></thead>
@@ -532,8 +533,8 @@ td .ep { color: var(--ink-2); }
   </section>
 
   <section class="wrap section" id="mcp-tools" aria-labelledby="mcp-h">
-    <h2 id="mcp-h">The enquiry window: what an outside assistant may ask</h2>
-    <p class="prose">care-mcp is a Model Context Protocol server over streamable HTTP at <code>/mcp</code>. An assistant must present a Bearer key; with no key configured the window stays shut. Every argument is typed and bounded in the tool’s declaration, so a bad one is refused before the tool runs. All assistants together may make 60 calls a minute, and every call that reaches a tool is written to the audit log.</p>
+    <h2 id="mcp-h">The enquiry window: what an assistant may ask</h2>
+    <p class="prose">care-mcp is a Model Context Protocol server over streamable HTTP at <code>/mcp</code>. An assistant must present a Bearer key; with no key configured the window stays shut. Every argument is typed and bounded in the tool’s declaration, so a bad one is refused before the tool runs. All assistants together may make 60 calls a minute, and every call that reaches a tool is written to the audit log. Since 30 November one client is the platform’s own: the staff desk’s assistant in care-api lists the tools at the start of every question, offers its model those declared read-only, and makes at most 30 calls a minute, half of the 60.</p>
     <div class="tbl-wrap">
       <table>
         <thead><tr><th scope="col">Tool or resource</th><th scope="col">Arguments, checked before it runs</th><th scope="col">Answers from</th><th scope="col">Never</th></tr></thead>
@@ -547,7 +548,7 @@ td .ep { color: var(--ink-2); }
         </tbody>
       </table>
     </div>
-    <p class="prose">The conversation with a customer does not go through this window. The model that reads customers’ messages has no tools at all, and that stays so (<code>docs/adr/0003-read-only-tools-over-mcp.md</code>).</p>
+    <p class="prose">The conversation with a customer does not go through this window: the model that reads customers’ messages has no tools at all, and that stays so. The one model given tools is the staff desk’s assistant, for staff only. It is offered the four tools above, each declared read-only, and reads neither resource (<code>docs/adr/0003-read-only-tools-over-mcp.md</code>, amendment of 30 November).</p>
   </section>
 
   <section class="wrap section" id="bounds" aria-labelledby="bounds-h">
@@ -556,10 +557,11 @@ td .ep { color: var(--ink-2); }
       <table>
         <thead><tr><th scope="col">Boundary</th><th scope="col">What crosses it</th><th scope="col">What guards it</th></tr></thead>
         <tbody>
-          <tr><td><b>People → the front desk</b></td><td>Messages from customers and channels; staff’s decisions</td><td>Signed tokens with six roles. A first contact is never refused; after it, 5 new contacts a minute per caller and 20 messages a minute per conversation. A channel is capped at 600 contacts at once, then 60 a second. Someone else’s conversation looks exactly like one that does not exist.</td></tr>
-          <tr><td><b>Platform → the model provider</b></td><td>Masked text, and for a guide answer the sections found</td><td>The LLM gateway alone: masking by shape and by the customer’s own values, never the words of an unidentified visitor, 8 seconds, a strict form, no copy kept by OpenAI. A reading can only steer among options the evidence already allows.</td></tr>
+          <tr><td><b>People → the front desk</b></td><td>Messages from customers and channels; staff’s decisions, and their questions to the staff assistant</td><td>Signed tokens with six roles. A first contact is never refused; after it, 5 new contacts a minute per caller and 20 messages a minute per conversation. A channel is capped at 600 contacts at once, then 60 a second. Someone else’s conversation looks exactly like one that does not exist. A staff question is 3 to 500 characters, 6 a minute per person and 20 for all staff.</td></tr>
+          <tr><td><b>Platform → the model provider</b></td><td>Masked text, and for a guide answer the sections found. From care-api: a staff question masked by shape, the enquiry window’s instructions, four tool declarations and what the tools returned</td><td>The LLM gateway alone: masking by shape and by the customer’s own values, never the words of an unidentified visitor, 8 seconds, a strict form, no copy kept by OpenAI. A reading can only steer among options the evidence already allows. The staff assistant’s turns are masked by shape only (a name or a street typed in is not caught), 8 seconds a turn and 45 a question, at most 5 turns, and the answer goes only to the member of staff who asked.</td></tr>
           <tr><td><b>Platform → SkyLink’s systems</b></td><td>Reads by four specialists, the radio and the enquiry window; writes by the executor alone</td><td>One key per caller with only its scopes; time limits; one retry for a read and none for a write; a circuit breaker; an Idempotency-Key on every write; every action checked again just before it is carried out.</td></tr>
-          <tr><td><b>An outside assistant → the enquiry window</b></td><td>Four questions and two resources</td><td>A Bearer key, arguments bounded in the declaration, 60 calls a minute, read-only tools, nothing of a customer in or out, every call in the audit log.</td></tr>
+          <tr><td><b>An assistant → the enquiry window</b></td><td>Four questions and two resources from assistants outside the platform; the four questions alone from the staff desk’s assistant in care-api</td><td>A Bearer key, arguments bounded in the declaration, 60 calls a minute, read-only tools, nothing of a customer in or out, every call in the audit log. The staff desk’s assistant passes the same checks as any client and keeps to 30 of the 60 calls.</td></tr>
+          <tr><td><b>The staff desk’s model → a tool call</b></td><td>Which tool to call, and with what arguments. The model only asks; code in care-api makes the call</td><td>Only a tool that was offered, declared read-only by the server, with arguments that are a JSON object; at most 4 calls in a turn and 4 rounds, then a turn without tools; never the same call twice in a question. The server then checks the arguments against the tool’s declaration, and the desk shows every call and what came back beside the answer.</td></tr>
         </tbody>
       </table>
     </div>
@@ -567,18 +569,19 @@ td .ep { color: var(--ink-2); }
   </section>
 
   <footer class="wrap foot">
-    <p>Built on 26 November 2026 from the code at commit <code>bb8d25c</code>, <code>docs/HOW_IT_WORKS.md</code>, the three decision records in <code>docs/adr/</code> and <code>docker-compose.yml</code>. Every part names the files behind it.</p>
+    <p>Built on 26 November 2026 from the code at commit <code>bb8d25c</code>, <code>docs/HOW_IT_WORKS.md</code>, the three decision records in <code>docs/adr/</code> and <code>docker-compose.yml</code>; brought up to commit <code>9fc2633</code> on 30 November 2026, when the staff desk was given an assistant that is a client of care-mcp (ADR 0003, amendment of 30 November). Every part names the files behind it.</p>
     <p>Companion pages: SkyLink Care Architecture, a plain-language tour of the design, and SkyLink Care Request Flows, each step with the code behind it.</p>
   </footer>
 </main>
 <script>
-/* ---------- data: every part, every call, every flow. Checked against commit bb8d25c. ---------- */
+/* ---------- data: every part, every call, every flow. Checked against commit 9fc2633. ---------- */
 const DATA = (() => {
   const W = 1440, H = 800;
 
   const ZONES = [
     { x: 8, y: 72, w: 196, h: 720, label: 'OUTSIDE · PEOPLE' },
-    { x: 212, y: 72, w: 856, h: 720, label: 'CARE PLATFORM · FIVE PROGRAMS AND POSTGRESQL' },
+    // lx: where the label starts, when a line leaves the zone through its usual place.
+    { x: 212, y: 72, w: 856, h: 720, lx: 258, label: 'CARE PLATFORM · FIVE PROGRAMS AND POSTGRESQL' },
     { x: 1076, y: 72, w: 356, h: 720, label: 'SKYLINK OSS/BSS · MOCK-OSS :8081' },
     { x: 640, y: 4, w: 428, h: 60, label: 'OUTSIDE · MODEL PROVIDER' },
   ];
@@ -602,12 +605,13 @@ const DATA = (() => {
       code: ['src/skylink_care/api/app.py', 'src/skylink_care/api/auth.py'] },
     { id: 'staff', type: 'box', x: 24, y: 352, w: 160, h: 52, title: 'Staff desk', sub: 'agent · supervisor · ops',
       kicker: 'Outside · the people in charge',
-      summary: 'Three queues: handoffs with their summary, approvals for credits above $500 with the working, and operations items that belong to no conversation. Every decision is written to the audit log in the same transaction.',
+      summary: 'Three queues: handoffs with their summary, approvals for credits above $500 with the working, and operations items that belong to no conversation. Every decision is written to the audit log in the same transaction. Beside them, “Ask the platform”: a question in one’s own words, answered by a model from the enquiry window’s read-only tools, with every call it made shown above the answer.',
       facts: [['Agent', 'sees the queues and any conversation, closes handed-over cases, takes a conversation over'],
         ['Supervisor', 'also approves or rejects credits above $500 and closes operations items'],
         ['Ops', 'sees everything and closes operations items'],
+        ['Ask the platform', 'any of the three roles; 3 to 500 characters; 6 questions a minute each and 20 for all staff. Each call comes back with its arguments and what it returned, shown as plain text'],
         ['Sign-in', 'today a shared staff key and a typed name']],
-      code: ['src/skylink_care/web/staff.html', 'src/skylink_care/web/staff.js', 'src/skylink_care/api/approvals.py', 'src/skylink_care/api/handoffs.py', 'src/skylink_care/api/ops.py', 'src/skylink_care/api/takeover.py'] },
+      code: ['src/skylink_care/web/staff.html', 'src/skylink_care/web/staff.js', 'src/skylink_care/api/approvals.py', 'src/skylink_care/api/handoffs.py', 'src/skylink_care/api/ops.py', 'src/skylink_care/api/takeover.py', 'src/skylink_care/api/staff_assistant.py'] },
     { id: 'assistant', type: 'box', x: 24, y: 688, w: 160, h: 52, title: 'Staff’s AI assistant', sub: 'any MCP client',
       kicker: 'Outside · somebody else’s AI',
       summary: 'A staff member’s desktop assistant, an IDE or another agent. It speaks the Model Context Protocol and may ask the enquiry window four questions. Nobody at SkyLink controls it, so it gets nothing that acts and nothing about a customer.',
@@ -616,29 +620,35 @@ const DATA = (() => {
       code: ['README.md (“The MCP server”)', 'docs/adr/0003-read-only-tools-over-mcp.md'] },
 
     { id: 'api', type: 'prog', x: 228, y: 104, w: 160, h: 348, band: 'care-api · :8080', title: 'Front desk',
-      lines: [['never waits on a model', 'n-s', 62], ['or a SkyLink system', 'n-s', 77],
+      lines: [['the intake waits on no', 'n-s', 62], ['model or SkyLink system', 'n-s', 77],
         ['1  signed token', 'n-m', 108], ['2  well-formed message', 'n-m', 126], ['3  caller’s limits', 'n-m', 144],
         ['4  one transaction', 'n-m', 162], ['5  reference at once', 'n-m', 180],
-        ['staff routes', 'n-s n-strong', 256], ['approvals · handoffs', 'n-m', 274], ['ops · takeover · audit', 'n-m', 291]],
+        ['staff routes', 'n-s n-strong', 256], ['approvals · handoffs', 'n-m', 274], ['ops · takeover · audit', 'n-m', 291],
+        ['staff assistant', 'n-s n-strong', 318], ['MCP client · model', 'n-m', 336]],
       kicker: 'Care platform · program care-api',
-      summary: 'The front desk. It checks the pass, checks the message, applies limits, writes the intake in one transaction and answers at once with the complaint reference. Because it never waits for a model or a SkyLink system, references keep flowing when everything behind it is struggling.',
+      summary: 'The front desk. It checks the pass, checks the message, applies limits, writes the intake in one transaction and answers at once with the complaint reference. Because the intake never waits for a model or a SkyLink system, references keep flowing when everything behind it is struggling. Since 30 November it also runs the staff desk’s assistant: a model that answers staff from the enquiry window’s read-only tools, which care-api reaches as an MCP client like any other.',
       facts: [['Roles', 'guest · customer · channel · agent · supervisor · ops'],
         ['Limits', 'a first contact is never refused; after it, 5 new contacts a minute per caller and 20 messages a minute per conversation'],
         ['Intake', 'contact, message, inbox note and COMPLAINT_REGISTER proposal: all four or none'],
         ['Reference', 'SKL-261116-000042-0: the date in Indian time, a running number, a check digit'],
         ['Repeats', 'the same request id gets the same reference; a reused id with other text is refused (409)'],
         ['Measured', 'slowest reference 0.25 s at ten contacts a second'],
-        ['Gateway key', 'none']],
-      never: 'Calls a model or a SkyLink system.',
-      code: ['src/skylink_care/api/app.py', 'src/skylink_care/api/auth.py', 'src/skylink_care/api/ratelimit.py', 'src/skylink_care/db/contacts.py', 'src/skylink_care/domain/reference.py'] },
+        ['Staff assistant', 'lists care-mcp’s tools for every question over HTTP and offers the model those declared read-only; at most 4 rounds of at most 4 calls, then a turn without tools; 8 s a turn, 45 s a question, 30 tool calls a minute'],
+        ['Off', 'without CARE_LLM_PROVIDER=openai and CARE_MCP_KEY: the desk is told why (503), and nothing else changes'],
+        ['Gateway key', 'none'],
+        ['Other keys', 'OPENAI_API_KEY and CARE_MCP_KEY, for the staff assistant alone']],
+      never: 'Calls a SkyLink system, or waits on a model to file a contact. The staff desk’s assistant, the one part of it that calls a model, reads SkyLink only through the enquiry window.',
+      code: ['src/skylink_care/api/app.py', 'src/skylink_care/api/auth.py', 'src/skylink_care/api/ratelimit.py', 'src/skylink_care/db/contacts.py', 'src/skylink_care/domain/reference.py', 'src/skylink_care/api/staff_assistant.py', 'src/skylink_care/staff_assistant/loop.py', 'src/skylink_care/staff_assistant/mcp_client.py', 'src/skylink_care/staff_assistant/build.py'] },
     { id: 'mcp', type: 'prog', x: 228, y: 676, w: 160, h: 76, band: 'care-mcp · :8082', title: 'Enquiry window',
       lines: [['4 read-only tools', 'n-m', 62]],
       kicker: 'Care platform · program care-mcp',
-      summary: 'The enquiry window for other people’s AI assistants. Four read-only tools answer by the same rules the specialists go by: the network decision, the guide search, the credit engine and the platform’s own health.',
+      summary: 'The enquiry window for AI assistants: other people’s, and since 30 November the staff desk’s own, which runs in care-api and connects like any other client. Four read-only tools answer by the same rules the specialists go by: the network decision, the guide search, the credit engine and the platform’s own health.',
       facts: [['Tools', 'check_network_status · search_router_guide · quote_service_credit · platform_status'],
         ['Resources', 'skylink://credit-policy · skylink://router-models'],
+        ['Clients', 'assistants outside the platform; care-api’s staff assistant, with CARE_MCP_KEY, at most 30 calls a minute'],
+        ['Host names', 'the loopback names; in the container stack also mcp:8082, so that care-api can reach it'],
         ['Gateway key', 'mcp, which may read a node’s status and nothing else'],
-        ['Guards', 'a Bearer key (shut without one), arguments bounded in the declaration, 60 calls a minute for all callers together, every call audited']],
+        ['Guards', 'a Bearer key (shut without one), arguments bounded in the declaration, 60 calls a minute for all callers together, every call audited under mcp:client']],
       never: 'Acts, or takes or returns a name, a phone number or a customer ID.',
       code: ['src/skylink_care/mcp_server/server.py', 'src/skylink_care/mcp_server/tools.py', 'src/skylink_care/mcp_server/main.py'] },
 
@@ -687,12 +697,12 @@ const DATA = (() => {
       code: ['src/skylink_care/db/read_model.py', 'src/skylink_care/db/line_tests.py', 'src/skylink_care/db/episodes.py'] },
     { id: 'db.audit', type: 'drawer', x: 428, y: 684, w: 168, h: 62, title: 'Audit log', mono: ['audit_log', 'no update · no delete'],
       kicker: 'Case files · drawer',
-      summary: 'Every step: when, which conversation, who acted (“agent:diagnostics”, “system:executor”, “staff:anna”), what went in and came out, with the model, prompt and policy versions where they apply. Contact details are masked first; only staff can read it.',
+      summary: 'Every step: when, which conversation if any, who acted (“agent:diagnostics”, “system:executor”, “staff:anna”, “mcp:client”), what went in and came out, with the model, prompt and policy versions where they apply. Contact details are masked first; only staff can read it. A question to the staff desk’s assistant is kept as staff_assistant.question: who asked, its length and the tools called, never its words.',
       code: ['src/skylink_care/db/audit.py', 'src/skylink_care/observability/audit.py'] },
 
     { id: 'worker', type: 'prog', x: 640, y: 104, w: 412, h: 348, band: 'care-worker · coordinator and specialists · LangGraph',
       kicker: 'Care platform · program care-worker',
-      summary: 'The coordinator: a LangGraph state machine that works each conversation through its steps with five specialists. It is the only part that reads customers’ messages, and the only one that may call a language model.',
+      summary: 'The coordinator: a LangGraph state machine that works each conversation through its steps with five specialists. It is the only part that reads customers’ messages, and the only one that shows them, masked, to a language model. The one other model call is the staff desk’s assistant, in care-api.',
       facts: [['Picks up', 'cases with unread inbox notes, oldest first, 8 at a time, each one locked'],
         ['A turn', 'drain the inbox, run steps until only waiting is left, save the checkpoint, park'],
         ['Limits', '30 s and 2 attempts per step; 12 decisions in a turn, then a person; 60 steps at most'],
@@ -719,13 +729,14 @@ const DATA = (() => {
       code: ['src/skylink_care/orchestrator/routing.py', 'src/skylink_care/orchestrator/state.py'] },
     { id: 'llm', type: 'mini', parent: 'worker', x: 932, y: 136, w: 108, h: 48, title: 'LLM gateway', sub: 'mask · 8 s · rules',
       kicker: 'care-worker · the one door to a model',
-      summary: 'Every model call goes through here. The gateway masks personal details before any text leaves, gives the model 8 seconds, and lets the keyword rules answer when the model fails, is slow, refuses or returns something that does not fit the form.',
+      summary: 'Every model call goes through the gateway: this one for customers’ messages, the same gateway in care-api for the staff desk’s assistant. It masks personal details before any text leaves, gives the model 8 seconds, and lets the keyword rules answer when the model fails, is slow, refuses or returns something that does not fit the form.',
       facts: [['Readers', 'keyword rules (the default, inside the platform) · OpenAI gpt-5.4-mini-2026-03-17 (the demo) · Claude (a setting, not yet run live) · simulated (load tests)'],
         ['Jobs', 'read_contact on every message of an identified customer; answer_from_guide at most once a conversation'],
+        ['In care-api', 'staff_turn, one turn of the staff desk’s assistant: the question masked by shape, 8 s, and no rules to stand in, since they cannot call a tool'],
         ['Record', 'provider, model, prompt version (a fingerprint of its text) and token counts, for every call'],
         ['Surge', 'when the coordinator is behind, the rules read instead']],
-      never: 'Gives the model a tool. It cannot look anything up, send anything or start anything.',
-      code: ['src/skylink_care/llm/gateway.py', 'src/skylink_care/llm/offline.py', 'src/skylink_care/llm/openai_provider.py', 'src/skylink_care/llm/claude.py', 'src/skylink_care/llm/prompts/triage.md', 'src/skylink_care/llm/prompts/guide.md', 'src/skylink_care/guardrails/pii.py'] },
+      never: 'Gives the model in a customer’s conversation a tool. It cannot look anything up, send anything or start anything.',
+      code: ['src/skylink_care/llm/gateway.py', 'src/skylink_care/llm/offline.py', 'src/skylink_care/llm/openai_provider.py', 'src/skylink_care/llm/claude.py', 'src/skylink_care/llm/prompts/triage.md', 'src/skylink_care/llm/prompts/guide.md', 'src/skylink_care/llm/prompts/staff_assistant.md', 'src/skylink_care/guardrails/pii.py'] },
     { id: 'triage', type: 'row', parent: 'worker', x: 652, y: 196, w: 388, h: 42, title: 'Triage', role: 'who it is, what they want', key: 'key triage',
       calls: 'crm.lookup · crm.verify · crm.customer · model',
       kicker: 'care-worker · specialist',
@@ -812,11 +823,13 @@ const DATA = (() => {
 
     { id: 'provider', type: 'ext', x: 912, y: 12, w: 148, h: 44, title: 'Model provider', mono: 'gpt-5.4-mini · demo',
       kicker: 'Outside · model provider',
-      summary: 'For the demo, OpenAI’s gpt-5.4-mini, pinned to the dated version that was tested. It is asked for a structured answer under a strict JSON schema, and asked not to keep a copy (store: false).',
+      summary: 'For the demo, OpenAI’s gpt-5.4-mini, pinned to the dated version that was tested, and asked not to keep a copy (store: false). About a customer it is asked for a structured answer under a strict JSON schema. For the staff desk’s assistant in care-api it is offered the enquiry window’s four tools as functions, and answers in words or asks for calls, which code makes.',
       facts: [['Sees', 'masked text only, never the words of a visitor who has not been identified'],
         ['Returns', 'a form: nine fields for a message, three for a guide answer'],
-        ['Default', 'no model at all: out of the box the keyword rules read every message'],
-        ['Claude', 'connected through Anthropic’s own library; tested against stand-ins, not yet run live']],
+        ['From care-api', 'a staff question masked by shape, the prompt with care-mcp’s instructions, four tool declarations, and what the tools returned: a node’s status, guide steps, a quotation, the platform’s state. Nothing of a customer'],
+        ['Staff turns', 'words, or calls of the offered tools; tool_choice auto, none on the last turn; reasoning effort none; 8 s each'],
+        ['Default', 'no model at all: out of the box the keyword rules read every message, and the staff assistant is off'],
+        ['Claude', 'connected through Anthropic’s own library; tested against stand-ins, not yet run live, and not given tools']],
       code: ['src/skylink_care/llm/openai_provider.py', 'src/skylink_care/llm/claude.py'] },
 
     { id: 'bus', type: 'bus', x: 1088, y: 104, w: 20, h: 668, title: 'OSS/BSS gateway', label: 'OSS/BSS GATEWAY · ONE KEY PER CALLER · 401 / 403',
@@ -873,6 +886,7 @@ const DATA = (() => {
     ['db.actions', 'exec', 'store', [[596, 523], [640, 523]]],
     ['db.network', 'ingest', 'store', [[596, 627], [640, 627]]],
     ['mcp', 'db.audit', 'store', [[388, 715], [428, 715]]],
+    ['api', 'mcp', 'ask', [[348, 452], [348, 676]]],
     ['triage', 'bus', 'ask', [[1040, 217], [1088, 217]]],
     ['diag', 'bus', 'ask', [[1040, 267], [1088, 267]]],
     ['res', 'bus', 'ask', [[1040, 367], [1088, 367]]],
@@ -889,6 +903,7 @@ const DATA = (() => {
     ['bus', 'notify', 'act', [[1108, 549], [1132, 549]]],
     ['feed', 'bus', 'event', [[1132, 628], [1108, 628]]],
     ['llm', 'provider', 'model', [[986, 136], [986, 56]]],
+    ['api', 'provider', 'model', [[244, 104], [244, 40], [912, 40]]],
     ['triage', 'llm', 'model', [[986, 196], [986, 184]]],
     ['guide', 'llm', 'model', [[1040, 317], [1047, 317], [1047, 160], [1040, 160]]],
     ['sup', 'worker', 'route', [[858, 184], [858, 190], [646, 190], [646, 417]]],
@@ -959,6 +974,12 @@ const DATA = (() => {
     { id: 'mcp.status', g: 'The enquiry window', from: 'mcp', to: 'netmon', k: 'ask', name: 'network.node_status', ep: 'GET /network/v1/nodes/{id}/status', key: 'mcp', scope: 'network:read', when: 'check_network_status', note: 'a line test would be refused with 403' },
     { id: 'mcp.read', g: 'The enquiry window', from: 'mcp', to: 'db.guides', k: 'store', name: 'guide search · radio · queue', ep: 'the guide index, the network picture, the coordinator’s backlog', when: 'search_router_guide, check_network_status, platform_status', note: 'nothing of a customer' },
     { id: 'mcp.audit', g: 'The enquiry window', from: 'mcp', to: 'db.audit', k: 'store', name: 'audit entry', ep: 'what was asked and how it ended', when: 'every call that reaches a tool', note: 'never the words of a problem description' },
+
+    { id: 'sa.ask', g: 'The staff desk’s assistant', from: 'staff', to: 'api', k: 'ask', name: 'POST /v1/staff-assistant/questions', ep: 'a question in the staff member’s own words, 3 to 500 characters', when: 'someone asks under “Ask the platform”', note: 'agent, supervisor or ops; 6 a minute each and 20 for all staff (429); 503 says why when the assistant is off' },
+    { id: 'sa.list', g: 'The staff desk’s assistant', from: 'api', to: 'mcp', k: 'ask', name: 'initialize · tools/list', ep: 'MCP over streamable HTTP at :8082/mcp (mcp:8082 in the container stack), Bearer CARE_MCP_KEY', when: 'the start of every question, in a session of its own', note: 'only the tools the server declares read-only are offered, with its instructions; unreachable: 503, on record as TOOLS_UNREACHABLE' },
+    { id: 'sa.turn', g: 'The staff desk’s assistant', from: 'api', to: 'provider', k: 'model', name: 'staff_turn', ep: 'masked question, prompt and server instructions, four functions, results so far → words, or tool calls', when: 'each turn of a question; after 4 with tools, one more without', note: '8 s a turn, 45 s a question; tool_choice auto (none on the last turn), reasoning effort none, store false; a failure ends it as MODEL_FAILED' },
+    { id: 'sa.call', g: 'The staff desk’s assistant', from: 'api', to: 'mcp', k: 'ask', name: 'tools/call', ep: 'a tool the model asked for, with its arguments; care-mcp checks them against the declaration', when: 'the model asks for a tool', note: 'only a tool offered, with a JSON object; at most 4 a turn; no repeat in a question; 30 a minute for all questions' },
+    { id: 'sa.record', g: 'The staff desk’s assistant', from: 'api', to: 'db.audit', k: 'store', name: 'staff_assistant.question', ep: 'staff:<name>, the question’s length, tools called, turns, tokens, model, outcome', when: 'every question past the limits, answered or not', note: 'ANSWERED · ROUND_LIMIT · MODEL_FAILED · DEADLINE · TOOLS_UNREACHABLE · FAILED; never the words of the question or the answer' },
   ];
 
   const hop = (f, t, k, l, more) => Object.assign({ f, t, k, l }, more);
@@ -1127,7 +1148,7 @@ const DATA = (() => {
           h: [call('exe.finished'), call('worker.drain', { l: 'action.finished' }), hop('replies', 'db.contacts', 'store', 'credit_applied')] },
       ] },
 
-    { id: 'mcp', name: 'A staff assistant asks over MCP',
+    { id: 'mcp', name: 'An outside assistant asks over MCP',
       summary: 'Somebody else’s AI assistant connects to the enquiry window. It may ask four questions. It can change nothing, and it learns nothing about any customer.',
       steps: [
         { t: 'Connect and list the tools', x: 'The assistant presents its key as a Bearer token over streamable HTTP at /mcp; with no key configured, the window stays shut. The list declares each tool’s arguments with their types and bounds, and marks every tool read-only.',
@@ -1144,6 +1165,39 @@ const DATA = (() => {
           h: [call('asst.call', { l: 'quote_service_credit' }), hop('mcp', 'assistant', 'ask', 'a quote · applies nothing', { r: 1 })] },
         { t: 'Every call on record', x: 'All assistants together may ask 60 questions a minute. Every call that reaches a tool is written to the audit log with what was asked, never the words of a problem description, and how it ended.',
           h: [call('mcp.audit')], code: ['src/skylink_care/mcp_server/tools.py'] },
+      ] },
+
+    { id: 'ask', name: 'A supervisor asks the platform',
+      summary: 'Anna, a supervisor, asks the staff desk: “Is there an outage on BLR-OLT-0002, and what credit would a 6-hour outage give on a $60 broadband plan?” A model in care-api chooses tools from the enquiry window, code makes the calls, and the answer comes back with every call beside it. Nothing is changed, and nothing of a customer is read.',
+      steps: [
+        { t: 'Anna asks in her own words', x: 'Under “Ask the platform” Anna types the question and presses Ask. The desk sends it with her signed staff token. An agent, a supervisor or someone in operations may ask; a customer or a channel may not.',
+          h: [call('sa.ask')],
+          rule: ['Rule', 'A question is 3 to 500 characters; 6 a minute for each member of staff and 20 for all staff, then 429. Without CARE_LLM_PROVIDER=openai and CARE_MCP_KEY the desk is told why with a 503, and nothing else of the API changes.'],
+          code: ['src/skylink_care/web/staff.js', 'src/skylink_care/api/staff_assistant.py', 'src/skylink_care/api/schemas.py'] },
+        { t: 'A client like any other: list the tools', x: 'care-api opens a session of its own with care-mcp over streamable HTTP, at http://127.0.0.1:8082/mcp or, in the container stack, http://mcp:8082/mcp, with CARE_MCP_KEY as the Bearer key. It lists the tools as any client would and keeps those the server declares read-only: all four today, with their descriptions, their argument schemas and the server’s instructions.',
+          h: [call('sa.list'), hop('mcp', 'api', 'ask', '4 tools, all read-only', { r: 1 })],
+          rule: ['Rule', 'A tool is offered to the model only if the server declares it read-only; one that wrote, if it were ever added, would not be offered, whatever its name. When the tools cannot be listed, the model is not asked at all.'],
+          code: ['src/skylink_care/staff_assistant/mcp_client.py', 'src/skylink_care/staff_assistant/build.py', 'docker-compose.yml'] },
+        { t: 'First turn: the model chooses two tools', x: 'The LLM gateway in care-api masks the question by shape and sends it to gpt-5.4-mini with the staff assistant’s prompt, the server’s instructions and the four tools as functions: tool_choice auto, reasoning effort none, store false, 8 seconds. In one turn the model asks for check_network_status on BLR-OLT-0002 and quote_service_credit for broadband, $60 and 360 minutes.',
+          h: [call('sa.turn', { l: 'staff_turn · 4 tools offered' }), hop('provider', 'api', 'model', 'two calls: status, quote', { r: 1 })],
+          rule: ['Rule', 'Masking by shape takes out contact details, customer and service IDs and long numbers. A name or a street typed into the question is not caught, so the panel asks staff not to type a customer’s details.'],
+          code: ['src/skylink_care/llm/gateway.py', 'src/skylink_care/llm/openai_provider.py', 'src/skylink_care/llm/prompts/staff_assistant.md', 'src/skylink_care/guardrails/pii.py'] },
+        { t: 'Is there an outage on BLR-OLT-0002?', x: 'The model only asks; code makes the call. care-mcp answers as it would any client: it checks the argument against the declaration, reads the node’s live status through the gateway with its own key, which may read a node’s status and nothing else, and reads the radio’s record. The decision is CONFIRMED_CLEAR.',
+          h: [call('sa.call', { l: 'check_network_status' }), call('mcp.status'), call('mcp.read', { t: 'db.network', l: 'the radio’s record' }), hop('mcp', 'api', 'ask', 'CONFIRMED_CLEAR', { r: 1 })],
+          rule: ['Rule', 'A call is made only to a tool that was offered, with arguments that are a JSON object; at most 4 of a turn are made, and never the same call twice in a question. All questions together make at most 30 calls a minute, half of the 60 care-mcp allows all its clients.'],
+          code: ['src/skylink_care/staff_assistant/loop.py', 'src/skylink_care/mcp_server/tools.py'] },
+        { t: 'What would 6 hours on a $60 plan earn?', x: 'The credit engine and the policy file, in care-mcp’s own process, on the model’s figures: eligible, $50.00, the minimum for broadband, no approval needed, policy v0-placeholder. It is a quotation: nothing is applied, and no customer is known. care-mcp records both calls under mcp:client.',
+          h: [call('sa.call', { l: 'quote_service_credit' }), hop('mcp', 'api', 'ask', 'eligible · $50.00 · no approval', { r: 1 }), call('mcp.audit', { l: 'mcp.tool:… · mcp:client' })],
+          rule: ['Rule', 'care-mcp gives each call an id of its own (mcp-…), so the trail joins the calls to Anna’s question by time and actor, not by one correlation id.'],
+          code: ['src/skylink_care/mcp_server/tools.py', 'src/skylink_care/domain/credit.py', 'data/policies/credit_policy.v0.yaml'] },
+        { t: 'Second turn: the answer, from what came back', x: 'The model is shown its two calls and what each returned, a node’s state and a quotation, at most 8,000 characters of each and nothing of a customer. It answers in words from those results, as its prompt asks: the node’s state as the tool gave it, and the credit as a quotation with its amount, its approval and its policy version. A question may have 4 rounds of tools, then one turn with the tools withheld, all within 45 seconds; this one needs two turns.',
+          h: [call('sa.turn', { l: 'staff_turn · the results' }), hop('provider', 'api', 'model', 'the answer, in words', { r: 1 })],
+          rule: ['Measured', 'Live on 30 November with gpt-5.4-mini-2026-03-17: both calls in the first turn, the answer in the second, 3.5 s in all.'],
+          code: ['src/skylink_care/staff_assistant/loop.py', 'src/skylink_care/llm/openai_provider.py'] },
+        { t: 'On record, and on the desk', x: 'care-api writes staff_assistant.question to the audit log: staff:anna, the question’s length, the tools called, the turns, the tokens, the model and how it ended, ANSWERED. The desk shows the answer, and above it each call in order with its arguments and what came back, as plain text.',
+          h: [call('sa.record'), hop('api', 'staff', 'ask', 'answer + every call', { r: 1 })],
+          rule: ['Rule', 'The words of the question and of the answer are not kept. Nothing in code checks the answer against the calls, so the evidence is shown beside it for a person to read. The model in a customer’s conversation is still given no tool.'],
+          code: ['src/skylink_care/api/staff_assistant.py', 'src/skylink_care/web/staff.js', 'docs/adr/0003-read-only-tools-over-mcp.md'] },
       ] },
 
     { id: 'handover', name: 'Handing over to a person',
@@ -1278,7 +1332,7 @@ const DATA = (() => {
 
   D.ZONES.forEach((z) => {
     S('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 14, class: 'z-rect' }, gZones);
-    T(gZones, z.x + 12, z.y + 18, z.label, 'z-label');
+    T(gZones, z.lx || z.x + 12, z.y + 18, z.label, 'z-label');
   });
 
   const label = (n) => [n.band && n.band.split(' · ')[0], n.title, n.sub, n.role].filter(Boolean).join('. ') + '. Open details.';
@@ -1432,6 +1486,9 @@ const DATA = (() => {
     if (key === 'triage>llm') return [[986, 196], [986, 184]];
     if (key === 'guide>llm') return [[1040, 317], [1047, 317], [1047, 160], [1040, 160]];
     if (key === 'llm>provider') return [[986, 136], [986, 56]];
+    // care-api's staff assistant: down to care-mcp between the two boxes; up and over to the model.
+    if (key === 'api>mcp') return [[348, 452], [348, 676]];
+    if (key === 'api>provider') return [[244, 104], [244, 40], [912, 40]];
     if (f === 'sup' && ROWS.has(t)) { const y = mid(N[t]); return [[858, 184], [858, 190], [646, 190], [646, y], [652, y]]; }
     return undefined;
   }
@@ -1501,20 +1558,21 @@ const DATA = (() => {
   const solid = D.NODES.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   const placedTags = [], placedBadges = [];
   const hits = (b, list) => list.some((p) => b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y);
+  // The zones' own labels, as drawn: a name is not written over one.
+  const zoneLabels = () => [...gZones.querySelectorAll('.z-label')].map((t) => { const b = t.getBBox(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   function mark(pathEl, num, r) {
     const len = pathEl.getTotalLength();
-    let pt = null;
-    for (const t of [0.5, 0.36, 0.64, 0.24, 0.76, 0.14, 0.86]) {
-      const q = pathEl.getPointAtLength(len * t);
-      if (!placedBadges.some((b) => Math.hypot(b.x - q.x, b.y - q.y) < 21)) { pt = q; break; }
-    }
-    if (!pt) pt = pathEl.getPointAtLength(len * 0.5);
+    const along = [0.5, 0.36, 0.64, 0.24, 0.76, 0.14, 0.86].map((t) => pathEl.getPointAtLength(len * t));
+    const apart = (q) => !placedBadges.some((b) => Math.hypot(b.x - q.x, b.y - q.y) < 21);
+    const bare = (q) => !hits({ x: q.x - 10, y: q.y - 10, w: 20, h: 20 }, placedTags);
+    // Clear of the other badges and of the names already written; failing that, of the badges.
+    const pt = along.find((q) => apart(q) && bare(q)) || along.find(apart) || along[0];
     const g = S('g', { class: `badge k-${r.k}${r.x ? ' is-fail' : ''}` }, gTags);
     const tip = S('title', null, g);
     tip.textContent = `${num}. ${r.l}${r.call && r.call.ep && r.call.ep !== r.l ? ' · ' + r.call.ep : ''}`;
     S('circle', { cx: pt.x, cy: pt.y, r: 9.5, class: 'badge-c' }, g);
     T(g, pt.x, pt.y + 3.7, String(num), 'badge-t', { 'text-anchor': 'middle' });
-    const avoid = solid.concat(placedTags, placedBadges.map((b) => ({ x: b.x - 11, y: b.y - 11, w: 22, h: 22 })));
+    const avoid = solid.concat(placedTags, placedBadges.map((b) => ({ x: b.x - 11, y: b.y - 11, w: 22, h: 22 })), zoneLabels());
     placedBadges.push({ x: pt.x, y: pt.y });
     const t = T(g, 0, 0, r.l, 'tag-t');
     const w = (t.getComputedTextLength() || r.l.length * 6.3) + 14, h = 18;
@@ -1564,6 +1622,8 @@ const DATA = (() => {
       drawn.push([p, i + 1, r]);
     });
     drawn.forEach(([p, num, r]) => mark(p, num, r));
+    // The camera frames the names written beside the badges as well.
+    placedTags.forEach((b) => { grow(b.x, b.y); grow(b.x + b.w, b.y + b.h); });
     (opts.focus || []).forEach((id) => { heat(id); growNode(id); });
     svg.classList.add('m-dim');
     return { paths, box };
@@ -1579,6 +1639,9 @@ const DATA = (() => {
     const minW = Math.max(300, Math.min(600, rect.width * 0.62));
     if (w < minW) { x -= (minW - w) / 2; w = minW; }
     if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
+    // A view smaller than the map stays on it, rather than showing empty ground past an edge.
+    if (w <= D.W + 12) x = Math.max(-6, Math.min(D.W + 6 - w, x));
+    if (h <= D.H + 12) y = Math.max(-6, Math.min(D.H + 6 - h, y));
     return { x, y, w, h };
   }
   const fullView = () => fitBox({ x: 0, y: 0, w: D.W, h: D.H }, 6);
@@ -1979,7 +2042,7 @@ const DATA = (() => {
   window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (FLOW[id] && id !== state.flow) go(id, -1); });
 
   /* ---------- the reference tables ---------- */
-  const groupOf = { tools: (c) => !!c.key || c.k === 'model' || c.from === 'assistant', store: (c) => c.k === 'store' || isDrawer(c.from) || isDrawer(c.to), people: (c) => ['chat', 'channel', 'staff'].includes(c.from), all: () => true };
+  const groupOf = { tools: (c) => !!c.key || c.k === 'model' || c.from === 'assistant' || c.to === 'mcp', store: (c) => c.k === 'store' || isDrawer(c.from) || isDrawer(c.to), people: (c) => ['chat', 'channel', 'staff'].includes(c.from), all: () => true };
   const callsBody = $('#calls-body');
   function renderCalls(filter) {
     callsBody.textContent = '';

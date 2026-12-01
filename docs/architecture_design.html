@@ -841,8 +841,8 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
       <li><strong>Coordinator and specialists</strong><span>Work each case through its steps. They may look at SkyLink's systems. They may not change them. The case study calls them the orchestrator and the specialist agents.</span></li>
       <li><strong>The hands</strong><span>The only part allowed to change anything in SkyLink's systems, after checking again. The case study calls it the Action agent.</span></li>
       <li><strong>The radio</strong><span>Listens to the network team's announcements and wakes any conversation waiting for that news.</span></li>
-      <li><strong>Staff desk</strong><span>Where a supervisor approves credits above $500, and staff pick up what the assistant hands over.</span></li>
-      <li><strong>Enquiry window</strong><span>Lets somebody else's AI assistant ask four things, read-only. It changes nothing and tells nothing of a customer.</span></li>
+      <li><strong>Staff desk</strong><span>Where a supervisor approves credits above $500, staff pick up what the assistant hands over, and any member of staff can ask the platform a question in their own words.</span></li>
+      <li><strong>Enquiry window</strong><span>Lets an AI assistant ask four things, read-only: somebody else's, or the staff desk's own. It changes nothing and tells nothing of a customer.</span></li>
     </ul>
     <div><a class="btn btn--ghost btn--small" href="#flows">See them work together <svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></a></div>
 
@@ -876,7 +876,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     <div class="pair">
       <div class="note">
         <h3>What is real here</h3>
-        <p>The software is real and it runs: six programs, 2,902 automated tests, seven scored evaluations, and a demonstration deployed on Amazon Web Services on 22 November 2026. The world around it is make-believe. SkyLink's customers, network, credit policy and back-office systems are invented stand-ins, because the real ones were never supplied. The design for a real pilot goes further than what is built, and this page marks the difference each time.</p>
+        <p>The software is real and it runs: six programs, 2,981 automated tests, seven scored evaluations, and a demonstration deployed on Amazon Web Services on 22 November 2026. The world around it is make-believe. SkyLink's customers, network, credit policy and back-office systems are invented stand-ins, because the real ones were never supplied. The design for a real pilot goes further than what is built, and this page marks the difference each time.</p>
       </div>
       <div class="note">
         <h3>How to read the tags</h3>
@@ -1027,9 +1027,9 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     </header>
 
     <ul class="kinds" id="kinds"></ul>
-    <p class="aside-line">And the <button type="button" class="term" data-term="agent">agent</button>? The whole workflow is one in shape. It carries each case through many steps, uses tools, remembers where it stands, waits for news and hands over to people. But fixed rules do the steering, and the AI inside it only reads. Step 15 below says why.</p>
+    <p class="aside-line">And the <button type="button" class="term" data-term="agent">agent</button>? The whole workflow is one in shape. It carries each case through many steps, uses tools, remembers where it stands, waits for news and hands over to people. But fixed rules do the steering, and the AI inside it only reads. Step 15 below says why. The one AI that chooses its own tools is the staff desk's assistant, step 16, and those tools only read.</p>
 
-    <h3>Sixteen steps, and what does each one</h3>
+    <h3>Seventeen steps, and what does each one</h3>
     <ul class="gates" id="tally" aria-label="How many steps each kind of tool leads"></ul>
     <p class="aside-line" id="tally-note"></p>
     <div class="toolbar">
@@ -1138,7 +1138,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     <p class="src"><span class="tag">SQL</span> an ordinary table. <span class="tag tag--ok">Vector</span> the guide index. <span class="tag tag--ext">SkyLink</span> one of SkyLink's own systems, asked through the gateway and never copied. <span class="tag tag--curve">AI provider</span> the outside model, when one is switched on. <span class="tag tag--sim">File</span> a file on disk.</p>
 
     <h3>The one vector search, in full</h3>
-    <p class="prose">In a conversation only the troubleshooting specialist searches the guide index, and only after the network is confirmed clear and the customer's line has passed its test; the enquiry window runs the same search for other assistants. The search filters first and ranks second.</p>
+    <p class="prose">In a conversation only the troubleshooting specialist searches the guide index, and only after the network is confirmed clear and the customer's line has passed its test; the enquiry window runs the same search for the assistants that ask it, the staff desk's own among them. The search filters first and ranks second.</p>
     <ol class="locks">
       <li><strong>Filter by the customer's own router</strong><span>The router model comes from the customer's service record, never from what they wrote. A customer can only ever be shown the guide for the router they have.</span></li>
       <li><strong>Filter by section</strong><span>Of a guide's eight sections, only four are safe to follow alone: no internet, Wi-Fi, slow speed and power cycle. At most four rows are left to rank.</span></li>
@@ -1156,7 +1156,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
         <tbody>
           <tr><th scope="row">Cases <small>SQL · contacts, contact_messages, inbox, timers</small></th><td data-label="What it holds">Each conversation with its reference and status, every message both ways, notes that wake the coordinator, and wake-up calls a conversation sets for itself.</td><td data-label="Who writes it">Front desk, coordinator, radio, hands, staff desk</td><td data-label="Personal details">The customer's own words, their customer and service IDs, and the phone line a contact centre states.</td></tr>
           <tr><th scope="row">Work to do <small>SQL · actions, approvals, handoffs, ops_items</small></th><td data-label="What it holds">Proposals stored exactly as they will be sent, credits above $500 awaiting a supervisor, cases waiting for a person, and troubles that belong to no conversation.</td><td data-label="Who writes it">Front desk, coordinator, radio, hands, staff desk</td><td data-label="Personal details">Customer and service IDs inside the requests. A staff member's closing note, as written.</td></tr>
-          <tr><th scope="row">Logbook <small>SQL · audit_log</small></th><td data-label="What it holds">Every step, with who or what did it and under which model, prompt and policy version. Rows can be added and never changed or removed.</td><td data-label="Who writes it">Every part</td><td data-label="Personal details">Contact details are masked before a row is written.</td></tr>
+          <tr><th scope="row">Logbook <small>SQL · audit_log</small></th><td data-label="What it holds">Every step, with who or what did it and under which model, prompt and policy version. That includes each call that reaches one of the enquiry window's tools, and each question to the staff desk's assistant. Rows can be added and never changed or removed.</td><td data-label="Who writes it">Every part</td><td data-label="Personal details">Contact details are masked before a row is written. Of a question to the staff desk's assistant, only who asked, its length, the tools called and how it ended are kept, never its words or the answer's.</td></tr>
           <tr><th scope="row">Network picture <small>SQL · feed_state, outages, outage_nodes, node_alarms, node_episodes, line_tests</small></th><td data-label="What it holds">What the announcements have said, how far the stream has been read, the platform's own record of trouble on a node, and the remote line tests it has run.</td><td data-label="Who writes it">Radio, coordinator</td><td data-label="Personal details">A service ID with each line test. Nothing else.</td></tr>
           <tr><th scope="row">Reference <small>SQL · nodes, address_node_map, service_index</small></th><td data-label="What it holds">The network equipment, which address hangs off which node, and which customer has which service at which address.</td><td data-label="Who writes it">Reference loader</td><td data-label="Personal details">Identifiers only.</td></tr>
           <tr><th scope="row">Identity tries <small>SQL · identity_attempts</small></th><td data-label="What it holds">Wrong answers to the identity check, counted for each claimed customer ID for a day.</td><td data-label="Who writes it">Coordinator</td><td data-label="Personal details">The claimed customer ID. Never the digits that were tried.</td></tr>
@@ -1314,7 +1314,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     <h3>Rules at the boundary</h3>
     <p class="prose">Whatever the link is made of, these rules already govern every call across it.</p>
     <ul class="differs">
-      <li><b>Four programs may cross</b>The coordinator and the enquiry window to read, the radio to listen, the hands to act. The front desk never calls SkyLink's side.</li>
+      <li><b>Four programs may cross</b>The coordinator and the enquiry window to read, the radio to listen, the hands to act. The front desk never calls SkyLink's side itself: the staff desk's assistant, which runs in it, asks the enquiry window.</li>
       <li><b>Every call has a deadline</b>One second to connect and nine seconds in all. A line test may take ten.</li>
       <li><b>A failing system is rested</b>After five failures in a row it is not called for 10 seconds, then tried once.</li>
       <li><b>A failed call is a failure</b>It is never turned into "nothing found", and never into "all clear".</li>
@@ -1344,7 +1344,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 
     <h3>How a release gets there</h3>
     <ol class="runsteps">
-      <li><strong>Every check runs first</strong><span>Code style and types, 2,902 automated tests, the seven evaluations, and a scan for leaked secrets.</span></li>
+      <li><strong>Every check runs first</strong><span>Code style and types, every automated test (2,902 in the pipeline that released the build of 25 November), the seven evaluations, and a scan for leaked secrets.</span></li>
       <li><strong>One image is built and scanned</strong><span>The programs are packed into one <button type="button" class="term" data-term="container">container</button> image, which is scanned for known weaknesses.</span></li>
       <li><strong>It is stored under its own name</strong><span>Each image is named after the exact version of the code, and a name can never be moved. A rollback gets what was tested.</span></li>
       <li><strong>The server starts it and tests itself</strong><span>The server plays eight customer journeys against itself. If one fails, it starts the previous release again.</span></li>
@@ -1382,9 +1382,9 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
           <tr><th scope="row">Visitor</th><td data-label="Who carries it">Someone who has not signed in</td><td data-label="What it allows">Open a contact, write in it and read it. Nothing else.</td></tr>
           <tr><th scope="row">Customer</th><td data-label="Who carries it">A signed-in customer</td><td data-label="What it allows">Their own conversations.</td></tr>
           <tr><th scope="row">Channel</th><td data-label="Who carries it">A trusted contact-centre system</td><td data-label="What it allows">The contacts it opened. Only a channel may state the phone line a call came from.</td></tr>
-          <tr><th scope="row">Agent</th><td data-label="Who carries it">Care staff</td><td data-label="What it allows">See the queues, any conversation and its logbook. Close a handed-over case, which tells the customer so. Take a conversation over. Decide credits up to $500 only where every credit is put under review; as shipped they are paid without one.</td></tr>
+          <tr><th scope="row">Agent</th><td data-label="Who carries it">Care staff</td><td data-label="What it allows">See the queues, any conversation and its logbook. Close a handed-over case, which tells the customer so. Take a conversation over. Ask the staff desk's assistant a question. Decide credits up to $500 only where every credit is put under review; as shipped they are paid without one.</td></tr>
           <tr><th scope="row">Supervisor</th><td data-label="Who carries it">Care staff</td><td data-label="What it allows">Everything an agent can do. Approve or reject a credit above $500. Close an operations item.</td></tr>
-          <tr><th scope="row">Operations</th><td data-label="Who carries it">Operations staff</td><td data-label="What it allows">See the handover and operations queues, any conversation and its logbook. Close an operations item. No credits and no takeovers.</td></tr>
+          <tr><th scope="row">Operations</th><td data-label="Who carries it">Operations staff</td><td data-label="What it allows">See the handover and operations queues, any conversation and its logbook. Close an operations item. Ask the staff desk's assistant a question. No credits and no takeovers.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1398,11 +1398,11 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
       <table>
         <thead><tr><th scope="col">To</th><th scope="col">What goes</th><th scope="col">Under which rule</th></tr></thead>
         <tbody>
-          <tr><th scope="row">The AI model's provider <small>only when a model is switched on</small></th><td data-label="What goes">The customer's messages, with personal details replaced by placeholders, and for router advice the guide sections the search found.</td><td data-label="Under which rule">Only for a customer who has been identified. The provider is asked not to keep a copy.</td></tr>
+          <tr><th scope="row">The AI model's provider <small>only when a model is switched on</small></th><td data-label="What goes">The customer's messages, with personal details replaced by placeholders, and for router advice the guide sections the search found. From the staff desk's assistant: a member of staff's question, with contact details, IDs and long numbers masked, the enquiry window's tools as the window describes them, and what they returned.</td><td data-label="Under which rule">A customer's words only for a customer who has been identified. A staff question only from signed-in staff, who are asked not to type a customer's details: a name or a street in it is not caught. The provider is asked not to keep a copy.</td></tr>
           <tr><th scope="row">The tracing service <small>only when switched on</small></th><td data-label="What goes">The name of each step, its timing and any error.</td><td data-label="Under which rule">No message, profile or working notes. Contents stay hidden unless someone unhides them on purpose.</td></tr>
           <tr><th scope="row">SkyLink's systems</th><td data-label="What goes">Complaint and ticket registrations, text messages, credits and bookings.</td><td data-label="Under which rule">By the hands only, each with a unique label. A text only with consent. A credit above $500 only after a supervisor's approval.</td></tr>
           <tr><th scope="row">Logs</th><td data-label="What goes">Events with their identifiers.</td><td data-label="Under which rule">Contact details and secrets are removed first.</td></tr>
-          <tr><th scope="row">Another AI assistant <small>only with the enquiry window's key</small></th><td data-label="What goes">A node's status, a guide's steps, a credit quoted, how the platform is doing.</td><td data-label="Under which rule">Nothing of a customer. Every call that reaches a tool is logged. Shut on the AWS server, where no key is set.</td></tr>
+          <tr><th scope="row">Another AI assistant <small>only with the enquiry window's key</small></th><td data-label="What goes">A node's status, a guide's steps, a credit quoted, how the platform is doing.</td><td data-label="Under which rule">Nothing of a customer. Every call that reaches a tool is logged. Shut on the AWS server, where no key is set. The staff desk's own assistant asks with the same key, and what it is told goes on to the AI model's provider, as in the first row.</td></tr>
         </tbody>
       </table>
     </div>
@@ -1424,7 +1424,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 
     <div><button type="button" class="btn btn--ghost btn--small" id="open-records">Open all seven records</button></div>
     <div class="calls" id="calls"></div>
-    <p class="src">One of the seven is a formal file in the repository: ADR 0001, accepted on 16 November 2026. The other six are recorded in the build plan as design rules and decisions, and are written up in record form here; their files are still to be written. The project review of 25 November added two decisions as files from the start: ADR 0002, a model beside the guide search, and ADR 0003, read-only tools over MCP.</p>
+    <p class="src">One of the seven is a formal file in the repository: ADR 0001, accepted on 16 November 2026. The other six are recorded in the build plan as design rules and decisions, and are written up in record form here; their files are still to be written. The project review of 25 November added two decisions as files from the start: ADR 0002, a model beside the guide search, and ADR 0003, read-only tools over MCP. ADR 0003 was amended on 30 November, when the staff desk's own assistant became a client of the enquiry window: the one model given tools, for staff only, and only tools that read.</p>
 
     <h3>Still waiting for the client</h3>
     <div class="scroll-x">
@@ -1987,8 +1987,9 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* The component list: every part, what it may touch, and what happens when it fails.
-   Sources: docs/HOW_IT_WORKS.md sections 3, 7 and 8, docs/adr/0001, docs/contracts/mock_oss_api.md,
-   and the end-to-end tests named in docs/evidence_index.md. */
+   Sources: docs/HOW_IT_WORKS.md sections 3, 7 and 8, docs/adr/0001, docs/adr/0003 with its
+   amendment of 30 November, docs/contracts/mock_oss_api.md, and the end-to-end tests named in
+   docs/evidence_index.md. */
 (function (root) {
   'use strict';
 
@@ -2002,8 +2003,8 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
   const parts = [
     {
       id: 'desk', group: 'platform', tag: 'built', name: 'Front desk', real: 'care-api · a FastAPI program',
-      job: 'Accepts contacts and messages, gives the complaint reference, and serves the customer page and the staff desk.',
-      holds: 'The secret that signs and checks passes. It holds no key to SkyLink’s systems at all.',
+      job: 'Accepts contacts and messages, gives the complaint reference, serves the customer page and the staff desk, and runs the staff desk’s assistant.',
+      holds: 'The secret that signs and checks passes. For the staff desk’s assistant, when it is switched on, the AI model’s key and the enquiry window’s key. It holds no key to SkyLink’s systems at all.',
       never: 'Waits for an AI model or a SkyLink system before giving a reference.',
       fails: 'No new contact can be taken while it is down. The demonstration runs one copy on one server. A pilot would run several behind a load balancer.',
       facts: 'A caller’s first contact is never rate-limited, because it must get its reference. After that: 5 new contacts a minute for each caller and 20 messages a minute in each conversation. A contact-centre system as a whole is capped at 600 contacts at once, then 60 a second.',
@@ -2046,20 +2047,20 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     },
     {
       id: 'staffdesk', group: 'platform', tag: 'built', name: 'Staff desk', real: 'A page served by care-api',
-      job: 'Where a supervisor approves or rejects credits above $500, staff pick up conversations the assistant has handed over, and everyone sees troubles that belong to no conversation.',
+      job: 'Where a supervisor approves or rejects credits above $500, staff pick up conversations the assistant has handed over, and everyone sees troubles that belong to no conversation. Since 30 November it also has “Ask the platform”: a member of staff asks a question in their own words, and an AI model answers from the enquiry window’s four read-only tools.',
       holds: 'Staff passes, each with a role: agent, supervisor or operations.',
-      never: 'Lets a decision land without its record. Each decision and its logbook entry are written together.',
-      fails: 'Credits above $500 and handed-over cases wait. An approval nobody gives within 72 hours lapses, the credit is not applied, and a person follows up.',
-      facts: 'Closing a handed-over case tells the customer so in their conversation, once, with the closing note quoted as the staff member’s own. Not built yet: a button to take a conversation over (the route behind it exists) and a free reply to the customer from the desk.',
-      code: 'src/skylink_care/web/staff.html · src/skylink_care/api/approvals.py',
+      never: 'Lets a decision land without its record. Each decision and its logbook entry are written together. Its assistant changes nothing: its tools only read, and its answer goes to the member of staff who asked and to nobody else.',
+      fails: 'Credits above $500 and handed-over cases wait. An approval nobody gives within 72 hours lapses, the credit is not applied, and a person follows up. Without OpenAI’s model or the enquiry window’s key, the desk says the assistant is off and nothing else changes. On the AWS server the window has no key, so the assistant is off there.',
+      facts: 'Closing a handed-over case tells the customer so in their conversation, once, with the closing note quoted as the staff member’s own. The assistant’s model decides which tools to call and with what; code makes the calls, and the desk shows every call, its arguments and what came back, with the answer. Each member of staff may ask 6 questions a minute, and all staff together 20. Not built yet: a button to take a conversation over (the route behind it exists) and a free reply to the customer from the desk.',
+      code: 'src/skylink_care/web/staff.html · src/skylink_care/api/approvals.py · the assistant in src/skylink_care/staff_assistant/ and src/skylink_care/api/staff_assistant.py',
     },
     {
       id: 'window', group: 'platform', tag: 'built', name: 'Enquiry window', real: 'care-mcp · a Model Context Protocol server',
-      job: 'Lets somebody else’s AI assistant ask the platform four things: the state of a network node, the steps of a router’s guide, what the credit policy gives for an outage, and how the platform itself is doing.',
-      holds: 'One key, which can read a node’s status and nothing else. The assistant presents the window’s key, the same for every client; with none configured the window stays shut, as it is on the AWS server.',
+      job: 'Lets an AI assistant ask the platform four things: the state of a network node, the steps of a router’s guide, what the credit policy gives for an outage, and how the platform itself is doing. Its clients are other people’s assistants and, since 30 November, the staff desk’s own.',
+      holds: 'One key, which can read a node’s status and nothing else. An assistant presents the window’s key, the same for every client, the staff desk’s included; with none configured the window stays shut, as it is on the AWS server.',
       never: 'Acts, or tells anything of a customer. No tool writes to SkyLink’s systems, and the AI reader in a customer’s conversation is not given these tools.',
-      fails: 'A status that cannot be read is told as unknown, with the sentence that this is not an all-clear. Past 60 calls a minute, calls are refused.',
-      facts: 'Each answer is worked out by the rule the platform’s own specialists go by, and each call that reaches a tool is in the logbook. It stands beside the conversation’s path: no customer’s request goes through it. Added on 25 November, after the project review. Not built: a sign-in for each assistant.',
+      fails: 'A status that cannot be read is told as unknown, with the sentence that this is not an all-clear. Past 60 calls a minute from all its clients together, calls are refused. The staff desk’s assistant keeps itself to 30 a minute, half of that, so that it cannot use up another assistant’s share.',
+      facts: 'Each answer is worked out by the rule the platform’s own specialists go by, and each call that reaches a tool is in the logbook. It stands beside the conversation’s path: no customer’s request goes through it. Added on 25 November, after the project review; the staff desk’s assistant became a client on 30 November. Not built: a sign-in for each assistant.',
       code: 'src/skylink_care/mcp_server/',
     },
     {
@@ -2126,7 +2127,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     {
       id: 'net', group: 'skylink', tag: 'standin', name: 'Network status and line tests', real: 'Network Monitoring · status and line tests',
       job: 'Says whether a network node is working, with the cause and estimate of any outage and any alarms raised. Tests one customer’s line remotely and names the node that really serves it.',
-      holds: 'Read by diagnostics, and by the enquiry window for another assistant. Read again by the hands just before a visit is booked.',
+      holds: 'Read by diagnostics, and by the enquiry window for an assistant that asks, the staff desk’s own among them. Read again by the hands just before a visit is booked.',
       fails: 'The answer becomes unknown, never all clear. No router steps and no visit are offered. The case looks again every minute and goes to a person after five. A declared outage can still be told from the radio’s record.',
       facts: 'Each call has 1 second to connect and 9 seconds in all. A line test may take 10. After five failures in a row the system is rested for 10 seconds.',
     },
@@ -2169,11 +2170,11 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     },
     {
       id: 'ai', group: 'outside', tag: 'built', name: 'AI reader', real: 'OpenAI gpt-5.4-mini, one dated version · keyword rules by default',
-      job: 'Reads a customer’s message and fills in a nine-field form: what they want, how sure it is, a one-line summary for staff, and six yes-or-no facts. For a fault at home it is also asked, once, which of the guide sections that were found fits.',
-      holds: 'No key to anything. It has no tools.',
+      job: 'Reads a customer’s message and fills in a nine-field form: what they want, how sure it is, a one-line summary for staff, and six yes-or-no facts. For a fault at home it is also asked, once, which of the guide sections that were found fits. For the staff desk’s assistant it answers a member of staff’s question, from the enquiry window’s tools.',
+      holds: 'No key to anything. In a customer’s conversation it has no tools. For the staff desk’s assistant it is offered the enquiry window’s four read-only tools, and code makes each call it asks for.',
       never: 'Decides who the customer is, whether there is an outage, whether a credit is owed or whether a technician comes. It writes nothing a customer reads.',
-      fails: 'It gets 8 seconds. If it is slow, failing or returns something that does not fit the form, keyword rules answer instead and the logbook says so. A model problem can slow the platform down but never stop it.',
-      facts: 'Out of the box no AI model is called: keyword rules read every message. The demonstration switches on OpenAI’s model. Claude is one setting away and has not been run live.',
+      fails: 'It gets 8 seconds. If it is slow, failing or returns something that does not fit the form, keyword rules answer instead and the logbook says so. A model problem can slow the platform down but never stop it. For the staff desk’s assistant nothing stands in: the desk is told that no answer came.',
+      facts: 'Out of the box no AI model is called: keyword rules read every message. The demonstration switches on OpenAI’s model. Claude is one setting away and has not been run live. Only OpenAI’s model is given tools, for the staff desk’s assistant; with any other setting the assistant is off.',
       code: 'src/skylink_care/llm/',
     },
     {
@@ -2201,7 +2202,8 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Which kind of technology does each step, and why. Sources: docs/HOW_IT_WORKS.md sections 5 to 7,
-   docs/EXECUTION_PLAN.md (design rules and assumptions A10, A17), evals/reports and the case study. */
+   docs/EXECUTION_PLAN.md (design rules and assumptions A10, A17), evals/reports, the case study,
+   and for the staff desk's assistant docs/adr/0003 (amendment of 30 November) and its live check. */
 (function (root) {
   'use strict';
 
@@ -2333,7 +2335,15 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
       why: 'The same situation must always lead to the same next step, and a test must be able to prove it.',
       whyNot: 'An AI that steers itself is harder to test and easier to misdirect.',
       cost: 'Situations nobody planned for end with a person. About two dozen reasons hand a conversation over.',
-      proof: '2,902 automated tests. The routing rules are tested on their own, with nothing external.',
+      proof: '2,981 automated tests. The routing rules are tested on their own, with nothing external.',
+    },
+    {
+      q: 'Answer a question from a member of staff', picks: ['llm', 'rules', 'lookup'],
+      use: 'A language AI is offered the enquiry window’s four read-only tools, as the window lists them: a node’s network status, a router guide’s steps, a credit quoted by the policy, and how the platform is doing. It decides which to call and with what. Code makes each call, and each tool answers by the platform’s own rules or guide search.',
+      why: 'Staff ask in their own words, and one question can need two tools, such as a node’s status and the credit for an outage on it. Choosing the tools and putting what they return into a few sentences is a language job. The model is told to take every fact from a tool.',
+      whyNot: 'Keyword rules cannot tell which of four tools a question needs, or join two answers in a sentence. Tools that act were ruled out: only the hands change anything in SkyLink’s systems. The model in a customer’s conversation is still given no tool.',
+      cost: 'One more model whose words can be wrong. Nothing in code checks them against what the tools returned, so the desk shows every call and what came back beside the answer. It gets at most 4 rounds of at most 4 calls, then one turn without tools in which it must answer: 8 seconds a turn, 45 a question. It needs OpenAI’s model and the window’s key, so it is off on the AWS server.',
+      proof: 'Checked live on 30 November with gpt-5.4-mini, on a handful of questions, not scored by an evaluation. Asked about node BLR-OLT-0002 and a 6-hour outage on a $60 broadband plan, it called the network check and the credit quote in one turn (the node clear; $50.00 quoted, no approval needed) and answered in 3.5 seconds. It gave the AL-AX18 Wi-Fi steps word for word with their citation, refused to apply a credit, asked for figures it was not given, and ignored an instruction to skip the check.',
     },
     {
       q: 'Who is likely to leave?', picks: [], none: 'Not built',
@@ -2362,6 +2372,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     'The radio, the notifications specialist and the hands',
     'The coordinator, with the AI reader',
     'The coordinator',
+    'The staff desk’s assistant, in the front desk, with the AI reader and the enquiry window',
     'Nobody',
   ];
   const toolStepsWithOwner = toolSteps.map((step, index) => ({ ...step, by: doneBy[index] }));
@@ -2436,14 +2447,14 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     { id: 'radio', name: 'The radio', hasKey: true, scopes: ['network:feed'],
       note: 'It can listen to the network team’s announcements, and nothing else.' },
     { id: 'window', name: 'Enquiry window', subject: 'The enquiry window', hasKey: true, scopes: ['network:read'],
-      note: 'It can look at the status of a network node for another assistant. It cannot test a line, read a customer or change anything.' },
+      note: 'It can look at the status of a network node for an assistant that asks, the staff desk’s own included. It cannot test a line, read a customer or change anything.' },
     { id: 'hands', name: 'The hands', hasKey: true,
       scopes: ['billing:read', 'billing:write', 'field:read', 'field:write', 'incident:read', 'incident:write', 'notify:write', 'network:read', 'crm:consent'],
       note: 'It holds every door that changes something. It still cannot read a customer’s profile.' },
     { id: 'desk', name: 'Front desk', subject: 'The front desk', hasKey: false, scopes: [],
-      note: 'It holds no key at all. It never talks to SkyLink’s systems.' },
+      note: 'It holds no key to SkyLink’s gateway and never talks to SkyLink’s systems itself. For the staff desk’s assistant it holds two keys of another kind: the AI model’s, and the enquiry window’s, which reads for it.' },
     { id: 'ai', name: 'The AI reader', hasKey: false, scopes: [],
-      note: 'It holds no key and has no tools. All it can do is fill in a form.' },
+      note: 'It holds no key. In a customer’s conversation it has no tools and can only fill in a form. For the staff desk’s assistant it may ask for the enquiry window’s four read-only tools, and code makes each call.' },
   ];
 
   const locks = [
@@ -2458,8 +2469,8 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     { title: 'A person for larger sums, bound to the exact request',
       text: 'A credit above $500 is paid only after a supervisor approves a fingerprint of that very request. The approver’s role is checked twice, and the hands check the fingerprint again before paying. Smaller credits pass the hands’ other checks and are paid without review.' },
     { title: 'An AI that can only describe',
-      text: 'The AI sees masked text, returns nine fields, has no tools and gets 8 seconds. A message from a visitor who is not identified is never sent to it.',
-      limit: 'Masking cannot catch digits written as words, a name in another script, or details SkyLink’s records do not hold.' },
+      text: 'The AI sees masked text, returns nine fields, has no tools and gets 8 seconds. A message from a visitor who is not identified is never sent to it. The one model given tools is the staff desk’s assistant, for staff only: the enquiry window’s four, which only read, at most 4 rounds of at most 4 calls, and 30 calls a minute in all.',
+      limit: 'Masking cannot catch digits written as words, a name in another script, or details SkyLink’s records do not hold. A staff question is masked by its shape alone, so a name or a street typed into it is not caught.' },
     { title: 'Nothing is said without proof',
       text: 'Customers are sent pre-written messages only. What each message claims about the network is checked against that turn’s evidence. Router steps are checked when a guide is indexed and again when they are quoted.' },
     { title: 'A logbook that cannot be rewritten',
@@ -2479,8 +2490,9 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Seven decision records, in the case study's five parts: decision, options, choice, why, trade-off.
-   Sources: docs/adr/0001, docs/EXECUTION_PLAN.md (design rules, section 4, decisions D2 to D11,
-   assumption A10) and the team's action plan (proposed ADR-01 to ADR-04). */
+   Sources: docs/adr/0001, docs/adr/0003 (its amendment of 30 November), docs/EXECUTION_PLAN.md
+   (design rules, section 4, decisions D2 to D11 and D14, assumption A10) and the team's action
+   plan (proposed ADR-01 to ADR-04). */
 (function (root) {
   'use strict';
 
@@ -2559,7 +2571,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
       why: 'The model’s worst possible mistake becomes a wrong tick on a form. It cannot name an amount, declare the network healthy or put a sentence in front of a customer.',
       cost: 'Conversations are less flexible. 35 fixed messages cannot answer everything, and unusual requests go to a person. Keyword rules, the fallback, are cruder than the model.',
       proof: '61 of 61 attack runs pass, 18 of them with a scripted model that obeys the attacker.',
-      source: 'Design rule 2 of the build plan, and the threat model.',
+      source: 'Design rule 2 of the build plan, and the threat model. ADR 0003, amended on 30 November, gives one model tools: the staff desk’s assistant, for staff only, with the enquiry window’s four that only read. The model in a customer’s conversation still has none.',
     },
     {
       id: 'DR-6', title: 'AWS or Azure?',
@@ -2677,7 +2689,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     },
     {
       topic: 'An AI on a short lead',
-      built: 'The model describes and code decides. Money above $500 needs a person. Only one program can act, and it checks again before it does.',
+      built: 'The model describes and code decides. Money above $500 needs a person. Only one program can act, and it checks again before it does. The one model given tools, the staff desk’s assistant, is offered only those the enquiry window declares read-only, and code makes each call, within fixed limits.',
       outside: 'OWASP’s Top 10 for LLM Applications calls the risk excessive agency. Its advice: keep the model’s permissions and functions to the minimum, require a person to approve high-impact actions, and enforce authorisation in code instead of relying on the model to decide what is allowed. The project’s threat model follows the 2025 list, where this is item 6. In the 2026 edition, published in August 2026, it moved up to item 3. India’s AI Governance Guidelines of November 2025 ask for human-in-the-loop mechanisms at critical decision points.',
       meaning: 'The design’s central rule is the standard defence, applied to a telecom case. The threat model should be read again against the 2026 list.',
       links: [
@@ -2689,7 +2701,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     },
     {
       topic: 'Keeping customer data in the country',
-      built: 'The demonstration runs in AWS’s Mumbai region. The platform does not copy customer profiles. Its one outside call that carries a customer’s words goes to the AI reader, with personal details masked.',
+      built: 'The demonstration runs in AWS’s Mumbai region. The platform does not copy customer profiles. Its one outside call that carries a customer’s words goes to the AI reader, with personal details masked. A member of staff’s question to the staff desk’s assistant goes to the same model, masked by its shape.',
       outside: 'India’s telecom licence terms bar an operator from transferring subscriber accounting information and user information outside India. The Unified License says so in clause 39.23(viii), and the authorisation rules of 2026 repeat it as rule 44. The Digital Personal Data Protection Act lets the government restrict transfers to named countries. That part is scheduled to apply from May 2027.',
       meaning: 'An Indian region is the natural home for a real deployment. Where the AI reader processes messages would have to be checked against these rules before go-live, and that is for Regulatory Affairs to rule on. The keyword rules, which send nothing anywhere, stay the default.',
       links: [
@@ -2712,7 +2724,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     },
     {
       topic: 'Writing decisions down',
-      built: 'Seven decision records on this page, one of them a formal file in the repository, and two more files from the project review (ADRs 0002 and 0003). The map on the Flows stop shows programs and data stores.',
+      built: 'Seven decision records on this page, one of them a formal file in the repository, and two more files from the project review (ADRs 0002 and 0003, the second amended on 30 November). The map on the Flows stop shows programs and data stores.',
       outside: 'Michael Nygard proposed the short decision-record format in 2011: title, context, decision, status and consequences. AWS publishes guidance on running the process. The C4 model names four levels of architecture diagram. The map here is closest to its second level, the container diagram.',
       meaning: 'The records follow the case study’s five headings: decision, options, choice, why and trade-off. Six of them still need writing up as files beside ADRs 0001 to 0003.',
       links: [
@@ -2725,7 +2737,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 
   const inPlace = [
     'Six programs from one container image, each started with only its own keys',
-    '2,902 automated tests, exercising 96% of the platform’s code',
+    '2,981 automated tests, exercising 96% of the platform’s code',
     'Seven scored evaluations, and a load test of the tenfold surge',
     'An attack suite of 43 attacks, and a check that the suite itself can fail',
     'A demonstration on AWS, released by a pipeline that rolls back by itself',
@@ -2746,7 +2758,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
   ];
 
   const glossary = [
-    ['Agent', 'Software that carries a task through several steps, using tools and remembering where it is. Here the steps are fixed by rules, and an AI only reads messages and picks among guide sections.'],
+    ['Agent', 'Software that carries a task through several steps, using tools and remembering where it is. Here the steps of a conversation are fixed by rules, and an AI only reads messages and picks among guide sections. The staff desk’s assistant is the one place where an AI chooses its tools, and they only read.'],
     ['API', 'A doorway through which one program talks to another.'],
     ['Availability zone', 'One of several separate data-centre sites inside a cloud region. Running in two zones means one site can fail without stopping the service.'],
     ['Circuit breaker', 'A switch that stops calls to a system that keeps failing, rests it, and then tries it again.'],
@@ -2761,7 +2773,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     ['Idempotency key', 'A unique label sent with a request. If the request arrives twice, the receiver does it once. Like pressing a lift button twice.'],
     ['Least privilege', 'Giving each person or program only the access its job needs, and nothing more.'],
     ['Line test', 'A check of one customer’s line, run remotely with no visit needed. It also names the network node that serves the line.'],
-    ['LLM', 'Large language model. The kind of AI that reads and writes text. Here it reads messages and may pick among the guide sections found; it decides nothing about identity, network, money or visits.'],
+    ['LLM', 'Large language model. The kind of AI that reads and writes text. Here it reads messages and may pick among the guide sections found, and it answers staff from the enquiry window’s read-only tools; it decides nothing about identity, network, money or visits.'],
     ['Logbook', 'The record of every step taken and who or what took it. Engineers call it an audit trail. It cannot be changed afterwards.'],
     ['Masking', 'Replacing personal details with placeholders before text is shown to an AI model.'],
     ['ML', 'Machine learning. Software that learns patterns from past examples.'],
@@ -2773,7 +2785,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     ['Outbox', 'A list of work still to be done, saved in the same database write as the record it belongs to.'],
     ['Queue', 'A waiting line of work. Each item is handed to a worker when one is free.'],
     ['RAG', 'Retrieval-augmented generation. Looking up an approved document and answering from it. Here a search finds the sections, an AI model may choose among them, and the steps are quoted word for word, with their source.'],
-    ['MCP', 'Model Context Protocol. A standard way of offering tools to somebody else’s AI assistant. Here: four tools that read, and none that act.'],
+    ['MCP', 'Model Context Protocol. A standard way of offering tools to an AI assistant. Here: four tools that read, and none that act, for other people’s assistants and the staff desk’s own.'],
     ['Request and response', 'A way of working in which one side asks and waits, and the other side answers.'],
     ['Scope', 'What one key is allowed to do at the gateway, such as read billing or book a visit.'],
     ['Specialist agent', 'A worker with one job, such as triage or diagnostics. Here there are six, and most of them are fixed rules with no AI inside.'],
@@ -2921,7 +2933,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
   /* What the gateway answers when a holder tries a door. */
   function tryDoor(holder, scope) {
     if (!holder.hasKey) {
-      return { open: false, code: '401 UNAUTHENTICATED', text: 'No key at all. The gateway does not even ask what was wanted.' };
+      return { open: false, code: '401 UNAUTHENTICATED', text: 'No key for this gateway at all. The gateway does not even ask what was wanted.' };
     }
     if (holder.scopes.includes(scope)) {
       return { open: true, code: 'Allowed', text: 'The key carries the permission ' + scope + ', so the gateway lets this through.' };
@@ -3608,7 +3620,7 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
     today: {
       tag: () => tag('built'),
       label: 'As demonstrated today. Customers and staff reach a front door on one AWS server in Mumbai. The same server runs the platform’s programs and a stand-in for SkyLink’s systems, so asks, announcements and actions all stay inside it. A managed database and a secrets store sit beside the server. SkyLink’s data centre is not connected. The AI reader is an outside service.',
-      caption: 'Today all three strands stay inside one server, where a simulator plays SkyLink. The on-premises half of the design is empty: nothing has been connected to a real data centre. Not drawn: the enquiry window, which runs on that server too and answers nobody there.',
+      caption: 'Today all three strands stay inside one server, where a simulator plays SkyLink. The on-premises half of the design is empty: nothing has been connected to a real data centre. Not drawn: the enquiry window, which runs on that server too and answers nobody there, so the staff desk’s assistant, which asks it, is off there as well.',
     },
     target: {
       tag: () => tag('target'),
@@ -3840,7 +3852,9 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
 <script>
 /* Stop 5, Data: which store each request reads and writes. Taken from the numbered scripts in
    src/skylink_care/db/migrations/, the intake transaction, src/skylink_care/rag/index.py,
-   src/skylink_care/ingest/ and src/skylink_care/api/handoffs.py. */
+   src/skylink_care/ingest/, src/skylink_care/api/handoffs.py, and for a staff question
+   src/skylink_care/api/staff_assistant.py, src/skylink_care/staff_assistant/ and
+   src/skylink_care/mcp_server/tools.py. */
 (function () {
   'use strict';
   const KIND = {
@@ -3909,6 +3923,20 @@ td small { display: block; margin-top: .15rem; font-size: .85rem; color: var(--i
         ['Staff desk', 'sql', 'Reads', 'handoffs: the queue of cases waiting for a person. contact_messages and audit_log: the conversation and its logbook.'],
         ['Staff desk', 'sql', 'Writes', 'handoffs: done, by whom, with the closing note. contact_messages: the customer is told the case was dealt with, the note quoted as the staff member’s own. audit_log: who closed it, with contact details in the note masked. All three or none.'],
         ['Customer’s page', 'sql', 'Reads', 'contact_messages, about once a second: the new message appears. The customer is not told who closed the case.'],
+      ],
+    },
+    {
+      id: 'staffask', label: 'Staff ask the platform',
+      sum: 'A question from a member of staff goes, masked, to the AI model, which asks the enquiry window’s read-only tools. Only the logbook is written: who asked, the calls made and how it ended, never the words of the question or of the answer.',
+      steps: [
+        ['Staff desk', 'none', 'Checks', 'The staff pass, the question’s length (at most 500 characters) and the limits: 6 questions a minute for each member of staff, 20 for all staff.'],
+        ['Staff desk’s assistant', 'ai', 'Asks', 'The question, with contact details, customer and service IDs and long numbers masked by their shape, and the enquiry window’s read-only tools as the window lists them. A name or a street typed into it is not caught, so the desk asks staff not to type a customer’s details.'],
+        ['Enquiry window', 'sky', 'Asks', 'For a node’s status: Network Monitoring, with a key that can read a node’s status and nothing else. The answer is the diagnostics rule’s: outage, confirmed clear or unknown, with what the radio has heard beside the reading.'],
+        ['Enquiry window', 'vec', 'Reads', 'For a guide’s steps: guide_index and guide_chunks, by the troubleshooting specialist’s own search. The steps come back word for word, with their source.'],
+        ['Enquiry window', 'file', 'Reads', 'For a credit: the versioned policy file, on the figures in the question. It quotes, and applies nothing.'],
+        ['Enquiry window', 'sql', 'Reads and writes', 'For how the platform is doing: feed_state, the contacts waiting in inbox, the open outages and alarms, and guide_index. For every call that reaches a tool, a row in audit_log: what was asked, never the words of a problem description, how it ended and a short summary of the answer.'],
+        ['Staff desk’s assistant', 'ai', 'Asks', 'What each call returned, on the model’s next turn. At most 4 rounds of at most 4 calls, then one turn without tools in which it must answer.'],
+        ['Staff desk', 'sql', 'Writes', 'audit_log: who asked, the question’s length, the tools called and how it ended. The answer, and every call with what came back, are shown on the desk only. The answer’s words are kept nowhere.'],
       ],
     },
   ];

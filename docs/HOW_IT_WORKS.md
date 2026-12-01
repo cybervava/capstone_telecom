@@ -87,11 +87,11 @@ The running system is seven programs:
 
 | Part | Program | In one sentence |
 |---|---|---|
-| Front desk | `care-api` | Accepts contacts and messages, issues the complaint reference, serves the two web pages and the staff's controls |
-| Coordinator and specialists | `care-worker` | Works each conversation through its steps; the only part that reads customers' messages and may call an AI model |
+| Front desk | `care-api` | Accepts contacts and messages, issues the complaint reference, serves the two web pages and the staff's controls, and runs the staff desk's assistant |
+| Coordinator and specialists | `care-worker` | Works each conversation through its steps; the only part that reads customers' messages, and the only one whose AI model reads them |
 | The hands | `care-executor` | The only part allowed to change anything in SkyLink's systems |
 | The radio | `care-ingest` | Reads the network team's stream of announcements and keeps the platform's picture of the network up to date |
-| The enquiry window | `care-mcp` | Answers other people's AI assistants, which may ask four things about the network, the guides, the credit policy and the platform itself. It reads only, and never anything of a customer |
+| The enquiry window | `care-mcp` | Answers AI assistants, other people's and the staff desk's own, which may ask four things about the network, the guides, the credit policy and the platform itself. It reads only, and never anything of a customer |
 | The stand-in SkyLink | `mock-oss` | A simulator of SkyLink's own systems (customer records, network monitoring, billing, field service, incidents, text messages) |
 | The case files | PostgreSQL | The database everything is kept in |
 
@@ -222,6 +222,8 @@ Every decision, closure and takeover is written to the logbook in the same trans
 
 When a person closes a handed-over case, the customer is told so in their conversation, once, in the same transaction. If the person wrote a note, it is shown to the customer as that person's note, exactly as written; the logbook keeps it with contact details masked. The customer is not told who closed the case. Closing a case does not close the conversation: if the customer writes again, the message goes back to the staff queue.
 
+Since 30 November the desk also has **Ask the platform**: any member of staff can ask a question in their own words, such as "is there an outage on BLR-OLT-0002, and what would a 6-hour outage earn on a $60 plan?". An AI model answers from the enquiry window's four tools (section 3.7). The desk shows the answer and, above it, every question the model put to the window, with what came back, so the person reads the evidence and not only the summary.
+
 **In the code:** the page is `src/skylink_care/web/staff.html` and `staff.js`; the rules are in `src/skylink_care/api/approvals.py`, `handoffs.py`, `ops.py` and `takeover.py`.
 
 ### 3.7 The enquiry window (the MCP server)
@@ -245,9 +247,16 @@ Three things make this safe to hand to an assistant nobody here controls:
 
 Every question must fit its form (a duration cannot be negative, a fee cannot be a sentence), all assistants together may ask 60 questions a minute, every call that gets as far as a tool is written to the logbook, and an assistant must present a key. With no key configured, the window stays shut.
 
-The conversation with a customer does not go through this window. The AI model that reads customers' messages has no tools at all (section 6.1), and that stays so: section 6.5 explains what it is asked instead.
+**The staff desk's own assistant uses the window too** (since 30 November, "Ask the platform" in section 3.6). It runs inside the front desk and reaches the window as any outside assistant would, with the window's key. At the start of every question it reads the list of tools and offers the AI model only those the window says only read. The model decides which to use and with what; the front desk makes the calls, shows the model what came back, and the model answers. Everything about it is limited in code, not by asking the model nicely:
 
-**In the code:** `src/skylink_care/mcp_server/` (`tools.py` the four answers, `server.py` what a client is told about them and who is let in, `main.py` the program).
+- At most four rounds of at most four questions to the window, then one last turn in which the model must answer without asking anything more. The same question is not put twice. A turn may take 8 seconds and the whole question 45.
+- Each member of staff may ask 6 questions a minute, and all staff together 20. The assistant puts at most 30 questions a minute to the window, half of what the window allows everyone, so that it cannot crowd out another assistant.
+- The staff member's question has contact details, IDs and long numbers masked before it goes to the model. A name or a street is not caught, so the desk asks staff not to type a customer's details. The logbook keeps who asked, how long the question was and which tools were used, never the words.
+- It needs the AI model the demonstration uses (OpenAI's) and the window's key. Without them the desk says the assistant is off, and nothing else changes.
+
+The conversation with a customer does not go through this window. The AI model that reads customers' messages has no tools at all (section 6.1), and that stays so: section 6.5 explains what it is asked instead. The staff desk's assistant is the one model with tools; it serves staff only and can only read.
+
+**In the code:** `src/skylink_care/mcp_server/` (`tools.py` the four answers, `server.py` what a client is told about them and who is let in, `main.py` the program). The staff desk's assistant is in `src/skylink_care/staff_assistant/` (`loop.py` the rounds and their limits, `mcp_client.py` the window's tools as it sees them) and `src/skylink_care/api/staff_assistant.py` (who may ask, and what the logbook keeps).
 
 ### 3.8 The stand-in SkyLink (the simulator)
 
@@ -409,7 +418,7 @@ Two safeguards apply. An announcement more than 15 minutes old does not trigger 
 
 ### 6.1 The form it fills in
 
-A **large language model** (LLM, such as Anthropic's Claude or OpenAI's GPT) is the kind of AI that reads and writes text. Here it has two narrow jobs, and both are reading. The first, on every message: read what the customer wrote and fill in a form of nine fields. The second, at most once in a conversation: say which page of a router guide fits what the customer described (section 6.5).
+A **large language model** (LLM, such as Anthropic's Claude or OpenAI's GPT) is the kind of AI that reads and writes text. Here it has two narrow jobs, and both are reading. The first, on every message: read what the customer wrote and fill in a form of nine fields. The second, at most once in a conversation: say which page of a router guide fits what the customer described (section 6.5). A third use is for staff only, not for customers: the staff desk's assistant answers a member of staff from the enquiry window's read-only tools (section 3.7).
 
 | Field | Meaning |
 |---|---|
@@ -423,7 +432,7 @@ A **large language model** (LLM, such as Anthropic's Claude or OpenAI's GPT) is 
 | Abusive or off-topic | Abuse, or nothing to do with SkyLink |
 | Summary | One neutral sentence for a member of staff who may take over |
 
-The form is all it returns. An answer with a field missing or a field too many is thrown away. The model has no tools: it cannot look anything up, send anything or start anything.
+The form is all it returns. An answer with a field missing or a field too many is thrown away. The model has no tools: it cannot look anything up, send anything or start anything. (The only model with tools is the staff desk's assistant of section 3.7, which never sees a customer's messages.)
 
 **What the model never decides**: who the customer is, whether there is an outage, whether a credit is owed or how much, whether a technician comes. What it reads only steers the conversation among options the evidence already allows. Asking for a credit does not get a credit, and asking for a technician does not get a technician. And it writes nothing a customer reads. Its one free sentence, the summary, goes to staff only, after it has been cleaned of contact details and markup and cut to 240 characters.
 
@@ -492,7 +501,7 @@ Why not let the model simply write the answer? Because the answer tells a custom
 
 If the model fails, is slow, or is switched off, the search's first section is used, as it was before the model was added. With OpenAI's `gpt-5.4-mini` choosing, the independent test descriptions of section 9.2 came out right for 144 of 144 on three router models, where the search and its rules alone are right for 129 of 144 (89.58%). The logbook shows each of the steps: what the search found with its scores, which section the model chose and which the rules alone would have chosen, which model and which version of its instructions, and a flag whenever something the model offered was left out. The staff view of a conversation shows them too.
 
-**In the code:** `src/skylink_care/llm/` (`gateway.py` is the one door to a model; `offline.py` the keyword rules; `claude.py` the Claude connection; `openai_provider.py` the OpenAI connection; `prompts/triage.md` and `prompts/guide.md` the two sets of instructions); masking in `src/skylink_care/guardrails/pii.py`; the check of what a model points at in `src/skylink_care/guardrails/grounding.py`; the specialist in `src/skylink_care/agents/troubleshooting.py`.
+**In the code:** `src/skylink_care/llm/` (`gateway.py` is the one door to a model; `offline.py` the keyword rules; `claude.py` the Claude connection; `openai_provider.py` the OpenAI connection; `prompts/triage.md` and `prompts/guide.md` the two sets of instructions for customers' conversations, `prompts/staff_assistant.md` the staff desk's assistant's); masking in `src/skylink_care/guardrails/pii.py`; the check of what a model points at in `src/skylink_care/guardrails/grounding.py`; the specialist in `src/skylink_care/agents/troubleshooting.py`.
 
 ---
 
@@ -503,7 +512,7 @@ If the model fails, is slow, or is switched off, the search's first section is u
 There are two layers of permission.
 
 - **Passes (tokens) for people and channels**, checked at the front desk. A visitor can open a contact and read their own conversation, and nothing else. A signed-in customer sees their own conversations. A contact-centre system sees the contacts it opened. Staff routes are refused to everyone who is not staff. Someone else's conversation looks exactly like one that does not exist, so its existence is not revealed. A test tries every route against every role.
-- **Keys for each specialist at SkyLink's gateway.** Each specialist has its own key with only the permissions its job needs. Triage alone can read a customer's profile and check their identity. Diagnostics can read network status and run line tests. Resolution can read billing. Dispatch can read the technician schedule. The radio can read the announcement stream. **The executor alone can write**, and of the customer records it can read only the consent flag it needs before sending a text. The front desk holds no gateway key at all.
+- **Keys for each specialist at SkyLink's gateway.** Each specialist has its own key with only the permissions its job needs. Triage alone can read a customer's profile and check their identity. Diagnostics can read network status and run line tests. Resolution can read billing. Dispatch can read the technician schedule. The radio can read the announcement stream. **The executor alone can write**, and of the customer records it can read only the consent flag it needs before sending a text. The front desk holds no gateway key at all. For the staff desk's assistant it holds the AI model's key and the enquiry window's key, and through the window it can only read (section 3.7).
 
 Each program is started with only the keys of its own specialists, so a fault in one cannot borrow another's powers.
 
@@ -692,6 +701,7 @@ The past transcripts are written to show the old way of working that the brief d
 | ‣ `guardrails/` | Masking of personal data, the check of what each message claims, and the check of what a model points at in a guide answer |
 | ‣ `rag/` | Reading, checking, indexing and searching the router guides |
 | ‣ `mcp_server/` | The enquiry window: the read-only tools served to other assistants |
+| ‣ `staff_assistant/` | The staff desk's assistant: an AI model that asks the enquiry window, within limits |
 | ‣ `observability/` | Logging with personal data and secrets removed, and the logbook writer |
 | ‣ `pipelines/` | Loading SkyLink's reference data, building the guide index, profiling the address map |
 | ‣ `web/` | The two web pages |
@@ -714,9 +724,10 @@ Where to look for a particular question:
 | How much credit? | `src/skylink_care/domain/credit.py` and `data/policies/credit_policy.v0.yaml` |
 | When is a technician sent? | `src/skylink_care/domain/dispatch.py` |
 | What exactly does a customer read? | `src/skylink_care/agents/replies.py`, `visit_replies.py` |
-| What is the AI model asked? | `src/skylink_care/llm/prompts/triage.md` and `guide.md` |
+| What is the AI model asked? | `src/skylink_care/llm/prompts/triage.md` and `guide.md` (the staff desk's assistant: `staff_assistant.md`) |
 | How is a guide answer put together and checked? | `src/skylink_care/agents/troubleshooting.py`, `src/skylink_care/guardrails/grounding.py` |
 | What may another assistant ask? | `src/skylink_care/mcp_server/server.py` |
+| How does the staff desk's assistant decide what to ask? | `src/skylink_care/staff_assistant/loop.py` and `src/skylink_care/llm/prompts/staff_assistant.md` |
 | What is hidden from the model? | `src/skylink_care/guardrails/pii.py` |
 | Which settings exist, and their defaults? | `src/skylink_care/config.py`, `.env.example` |
 
@@ -762,7 +773,7 @@ The project plan has nine milestones, M0 to M8. M0 to M4 are built. Still to com
 - **Monitoring and alerts** (milestone M5): a dashboard of response times, errors, cost and groundedness; alerts on error rates, slowness, cost spikes and a stale announcement stream; tracing across all the programs; a runbook of failure scenarios. One piece exists: the coordinator's work can be traced step by step in LangSmith, a tracing service, when a setting switches it on. The traces then show each step and how long it took, but none of the conversation's contents.
 - **One server, for a demonstration.** Since 22 November the demonstration runs on AWS, put there by a pipeline on GitLab.com after the same checks the GitHub pipeline runs (section 12). It is one server: if it fails, the demonstration stops until it is back, and a new version stops it for about half a minute while it starts.
 - **The AI model is chosen, and partly tried.** The demo uses OpenAI's `gpt-5.4-mini` (decided on 18 November). It has been run against the attack suite and for the choice of a guide section; the other evaluations have not yet been run with it. Claude has not been tried.
-- **The enquiry window is for a demonstration.** Every assistant presents the same key and is written down under one name, it offers no tool that acts (on purpose), and on the AWS server it is shut until a key is set there.
+- **The enquiry window is for a demonstration.** Every assistant presents the same key and is written down under one name, it offers no tool that acts (on purpose), and on the AWS server it is shut until a key is set there. So the staff desk's assistant is off on the AWS server too, and its words are not checked against what the window returned: the desk shows both, for a person to compare.
 - **For a real deployment**: proper staff sign-in (today a shared key and a typed name), a separate database account for each program, limits at the network's edge beyond one shared password, more than one server, and a job that deletes old records when their retention period ends. The demonstration already keeps its secrets in Amazon's secret store, encrypts its connections and its disk, and keeps its database in Amazon's managed service.
 - **Gaps in what staff can do**: staff can take a conversation over, but only through the API (the desk has no button yet), and they cannot reply to the customer from the desk. A booked visit cannot be changed or cancelled.
 - **The proactive outage texts do not say they are automated**, unlike every message of a conversation.
@@ -818,7 +829,7 @@ The full list, with the open decisions, is in `docs/EXECUTION_PLAN.md` (sections
 
 **Masking**: replacing personal details by placeholders before text is shown to an AI model.
 
-**MCP (Model Context Protocol)**: a common way for a program to offer tools to an AI assistant it did not write. The platform's MCP server ("the enquiry window") offers four, all read-only.
+**MCP (Model Context Protocol)**: a common way for a program to offer tools to an AI assistant it did not write. The platform's MCP server ("the enquiry window") offers four, all read-only. The staff desk's assistant is one of its clients.
 
 **NOC**: network operations centre, the team that watches SkyLink's network.
 

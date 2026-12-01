@@ -207,7 +207,7 @@ make test-all           # everything with coverage (needs `make up`), about nine
 
 Other targets: `make help` lists them all; `make down` stops the containers and keeps the data; `make migrate` applies the database migrations; `make profile` writes the mapping-quality profile to `reports/data_profile.md`; `./scripts/dev_stack.sh status` shows which local processes run.
 
-`make test-all` runs unit, integration (real PostgreSQL), contract (adapters against the mock gateway, in process) and end-to-end journey tests. The language model is replaced by the offline rules provider in tests; nothing else is stubbed. At the last full run (on a laptop, 25 Nov, with the three changes that followed the project review) all 2,902 tests passed, with 96% branch coverage of `skylink_care`; so did the run on GitLab.com that released them to AWS the same day ([pipeline 3116487891](https://gitlab.com/prathap.aneesh/capstone_telecom/-/pipelines/3116487891), 95.78%).
+`make test-all` runs unit, integration (real PostgreSQL), contract (adapters against the mock gateway, in process) and end-to-end journey tests. The language model is replaced by the offline rules provider in tests; nothing else is stubbed. At the last full run (on a laptop, 30 Nov, with the staff desk's assistant) all 2,981 tests passed, with 96% branch coverage of `skylink_care`. On 25 Nov, with the three changes that followed the project review, 2,902 passed, as they did in the run on GitLab.com that released them to AWS the same day ([pipeline 3116487891](https://gitlab.com/prathap.aneesh/capstone_telecom/-/pipelines/3116487891), 95.78%).
 
 **CI** (`.github/workflows/ci.yml`, GitHub Actions; decision D6) runs on every push to `dev` and every pull request:
 
