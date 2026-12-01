@@ -37,6 +37,7 @@ ROUTES: tuple[tuple[str, str, frozenset[Role]], ...] = (
     ("POST", "/v1/ops/{item_id}/done", frozenset({Role.OPS, Role.SUPERVISOR})),
     ("GET", "/v1/approvals", frozenset({Role.AGENT, Role.SUPERVISOR})),
     ("POST", "/v1/approvals/{approval_id}/decision", frozenset({Role.AGENT, Role.SUPERVISOR})),
+    ("POST", "/v1/staff-assistant/questions", STAFF),
 )
 # Served without a token, by design: the health check, and in a development environment only
 # the endpoint that hands out tokens (it asks for the staff key itself where one is needed).

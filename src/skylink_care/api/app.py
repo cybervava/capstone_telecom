@@ -3,6 +3,10 @@
 ``POST /v1/contacts`` is the reference-first intake: it validates the request, commits the
 contact with its complaint reference, and answers. It calls no model and no enterprise system,
 so it keeps answering when all of them are down. This process holds no OSS/BSS key at all.
+
+The one route that calls a model is the staff desk's question to the platform
+(``api/staff_assistant.py``). Its model reaches the enterprise systems only through the
+platform's MCP server, with that server's key, and only to read.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ from skylink_care.api.schemas import (
     failed,
     ok,
 )
+from skylink_care.api.staff_assistant import register_staff_assistant_routes
 from skylink_care.api.takeover import register_takeover_routes
 from skylink_care.clock import Clock, utc_now
 from skylink_care.db.audit import AuditRepository
@@ -49,6 +54,8 @@ from skylink_care.db.inbox import InboxRepository
 from skylink_care.db.messages import MessageRepository
 from skylink_care.domain.models import Channel
 from skylink_care.guardrails.claims import network_state_to_show
+from skylink_care.staff_assistant.build import NOT_CONFIGURED, Unavailable
+from skylink_care.staff_assistant.loop import StaffAssistant
 from skylink_care.surge import SurgeGauge, SurgePolicy
 
 log = structlog.get_logger(__name__)
@@ -78,6 +85,9 @@ CHANNEL_BURST = 600
 # the first, and messages in one contact, in a minute.
 CONTACTS_PER_MINUTE = 5
 MESSAGES_PER_MINUTE = 20
+# Questions one member of staff may put to the staff assistant in a minute, and all staff.
+STAFF_QUESTIONS_PER_MINUTE = 6
+ALL_STAFF_QUESTIONS_PER_MINUTE = 20
 # The digits that tell one subscriber line from another, whatever is written before them.
 LINE_DIGITS = 10
 CUSTOMER_SIDE = (Role.GUEST, Role.CUSTOMER, Role.CHANNEL)
@@ -104,6 +114,12 @@ class ApiDeps:
     status_max_age_seconds: int = 60
     # Whether the orchestrator is behind (surge mode). None: measured with the default policy.
     surge: SurgeGauge | None = None
+    # The staff desk's assistant, or why this process has none. It is the one part of the API
+    # that calls a model, and it reaches the enterprise systems only through the MCP server.
+    staff_assistant: StaffAssistant | Unavailable = NOT_CONFIGURED
+    staff_assistant_limit: RateLimiter | None = None
+    # Questions of all staff together, in a minute.
+    staff_assistant_total_limit: RateLimiter | None = None
 
 
 def create_app(deps: ApiDeps, *, lifespan: Lifespan[FastAPI] | None = None) -> FastAPI:
@@ -285,6 +301,13 @@ def create_app(deps: ApiDeps, *, lifespan: Lifespan[FastAPI] | None = None) -> F
     register_ops_routes(app, deps.database, deps.now, surge)
     register_approval_routes(app, deps.database, deps.now)
     register_takeover_routes(app, deps.database)
+    register_staff_assistant_routes(
+        app,
+        deps.database,
+        deps.staff_assistant,
+        deps.staff_assistant_limit or per_minute(STAFF_QUESTIONS_PER_MINUTE),
+        deps.staff_assistant_total_limit or per_minute(ALL_STAFF_QUESTIONS_PER_MINUTE),
+    )
 
     if deps.env == "dev":
 

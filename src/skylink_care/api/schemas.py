@@ -48,6 +48,13 @@ class HandoffDoneIn(_In):
     note: Annotated[str, StringConstraints(max_length=500, strip_whitespace=True)] | None = None
 
 
+class StaffQuestionIn(_In):
+    """A question of a member of staff for the staff assistant: a few words, at most a
+    paragraph."""
+
+    question: Annotated[str, StringConstraints(min_length=3, max_length=500, strip_whitespace=True)]
+
+
 class ContactAccepted(BaseModel):
     contact_id: UUID
     complaint_ref: str

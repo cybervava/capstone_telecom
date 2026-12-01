@@ -12,6 +12,7 @@ import os
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 import structlog
 
@@ -19,16 +20,25 @@ from skylink_care.config import MissingSecretError, Settings
 from skylink_care.guardrails.pii import mask_pii
 from skylink_care.llm.base import (
     CallRecord,
+    Exchange,
     GuideAnswer,
     GuideProvider,
     GuideSection,
     LLMProviderError,
+    ModelTurn,
+    ToolModel,
+    ToolSpec,
     TriageProvider,
     TriageReading,
     Usage,
 )
 from skylink_care.llm.offline import OfflineProvider
-from skylink_care.llm.prompts import Prompt, guide_question, load_prompt
+from skylink_care.llm.prompts import (
+    Prompt,
+    guide_question,
+    load_prompt,
+    with_server_instructions,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -48,6 +58,20 @@ class GuideReading:
     # The customer's words as the model was shown them. What it says it copied from them is
     # looked for here.
     shown: str
+
+
+@dataclass(frozen=True)
+class StaffTurn:
+    """What came of one turn of the staff desk's assistant."""
+
+    # None when no model answered: it failed, it was too slow, or it cannot be given tools.
+    turn: ModelTurn | None
+    call: CallRecord
+
+
+class _Named(Protocol):
+    name: str
+    model: str
 
 
 class LLMGateway:
@@ -144,6 +168,53 @@ class LLMGateway:
         record = self._record(provider, prompt.version, usage, started)
         return GuideReading(answer, record, masked.text)
 
+    @property
+    def uses_tools(self) -> bool:
+        """Whether the configured model can be given tools. The keyword rules cannot."""
+        return isinstance(self._primary, ToolModel)
+
+    async def staff_turn(
+        self,
+        question: str,
+        history: Sequence[Exchange],
+        tools: Sequence[ToolSpec],
+        *,
+        server_instructions: str,
+        tools_allowed: bool,
+        correlation_id: str | None = None,
+    ) -> StaffTurn:
+        """One turn of the staff desk's assistant. Never raises: a model that fails or is too
+        slow is recorded with why, and the turn has no answer. Nothing stands in for it: the
+        rules cannot call a tool, and a person reads the result on the desk.
+
+        The question is masked here like a customer's message, with nothing known to mask by
+        value: a member of staff may paste a customer's number or id into it. What the tools
+        returned is the platform's own data, which holds nothing of a customer, and is shown as
+        it came."""
+        masked = mask_pii(question)
+        prompt = load_prompt("staff_assistant")
+        started = time.monotonic()
+        provider = self._primary
+        if not isinstance(provider, ToolModel):
+            return StaffTurn(
+                None, self._record(provider, prompt.version, Usage(), started, error="no_tools")
+            )
+        try:
+            async with asyncio.timeout(self._timeout_seconds):
+                turn, usage = await provider.next_turn(
+                    masked.text,
+                    history,
+                    tools,
+                    system_prompt=with_server_instructions(prompt.text, server_instructions),
+                    tools_allowed=tools_allowed,
+                )
+        except Exception as exc:
+            error = self._lost_to(exc, prompt, correlation_id)
+            return StaffTurn(
+                None, self._record(provider, prompt.version, Usage(), started, error=error)
+            )
+        return StaffTurn(turn, self._record(provider, prompt.version, usage, started))
+
     def _lost_to(self, exc: Exception, prompt: Prompt, correlation_id: str | None) -> str:
         """Why the model did not answer, in a word, logged with the contact's correlation id."""
         if isinstance(exc, LLMProviderError):
@@ -180,7 +251,7 @@ class LLMGateway:
 
     @staticmethod
     def _record(
-        provider: TriageProvider,
+        provider: _Named,
         prompt_version: str,
         usage: Usage,
         started: float,

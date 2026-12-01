@@ -7,6 +7,7 @@ import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import structlog
 import uvicorn
 from fastapi import FastAPI
 
@@ -15,7 +16,10 @@ from skylink_care.api.ratelimit import RateLimiter, per_minute
 from skylink_care.config import get_settings
 from skylink_care.db.database import Database
 from skylink_care.observability.logging import configure_logging
+from skylink_care.staff_assistant.build import Unavailable, build_staff_assistant
 from skylink_care.surge import build_gauge
+
+log = structlog.get_logger(__name__)
 
 # Intake keeps its own small pool so that worker load can never starve reference issuance.
 INTAKE_POOL_MAX = 8
@@ -33,6 +37,10 @@ def build() -> FastAPI:
         settings.database_conninfo(), max_size=INTAKE_POOL_MAX, lock_connections=TAKEOVER_LOCKS
     )
     surge = build_gauge(settings, database)
+    staff_assistant = build_staff_assistant(settings)
+    if isinstance(staff_assistant, Unavailable):
+        # Said once at the start; the desk is told the same when someone asks.
+        log.info("staff_assistant_off", why=staff_assistant.why)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -63,6 +71,8 @@ def build() -> FastAPI:
                 capacity=settings.api_channel_burst,
                 refill_per_second=settings.api_channel_contacts_per_second,
             ),
+            staff_assistant=staff_assistant,
+            staff_assistant_limit=per_minute(settings.staff_assistant_questions_per_minute),
         ),
         lifespan=lifespan,
     )

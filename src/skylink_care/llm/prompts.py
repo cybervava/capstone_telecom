@@ -66,5 +66,21 @@ def guide_question(masked_text: str, sections: Sequence[GuideSection]) -> str:
     return f"{customer_message(masked_text)}\n<guide_sections>\n{shown}\n</guide_sections>"
 
 
+def staff_question(masked_text: str) -> str:
+    """A question of a member of staff, masked and wrapped in tags like a customer's message."""
+    return f"<staff_question>\n{as_data(masked_text)}\n</staff_question>"
+
+
+def with_server_instructions(prompt_text: str, instructions: str) -> str:
+    """The staff assistant's prompt, and after it what the tools' server says about using its
+    answers. The server is the platform's own; its words are still given as data."""
+    if not instructions.strip():
+        return prompt_text
+    return (
+        f"{prompt_text}\n\nThe server of the tools says this about using what they return:\n"
+        f"<tool_server_instructions>\n{as_data(instructions.strip())}\n</tool_server_instructions>"
+    )
+
+
 def _attribute(value: str) -> str:
     return as_data(" ".join(value.split())).replace('"', _QUOTE_LOOKALIKE)

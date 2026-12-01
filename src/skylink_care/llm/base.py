@@ -4,10 +4,15 @@ The model's job here is narrow. It reads what a customer wrote and describes it;
 guide sections for a customer's router have been found, it says which of them answers what
 the customer describes. It never decides network status, eligibility or amounts, it writes
 nothing a customer is sent, and it never sees unmasked personal data.
+
+One model is given tools: the staff desk's assistant (``skylink_care.staff_assistant``), which
+answers a member of staff from the read-only tools of the platform's MCP server. Its turns are
+described at the end of this module. The model in a customer's conversation is given none.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -142,3 +147,71 @@ class GuideProvider(Protocol):
     async def answer_from_guide(
         self, question: str, *, system_prompt: str
     ) -> tuple[GuideAnswer, Usage]: ...
+
+
+# --- a conversation with tools (the staff desk's assistant) ---------------------------------------
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool as a model is offered it: its name, what it is for, and its input's JSON schema,
+    as the tool's server declares them."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """A model asking for one tool. ``raw_arguments`` is what it wrote, shown to it again as
+    written; ``arguments`` is that read as a JSON object, or None when it is not one."""
+
+    call_id: str
+    name: str
+    raw_arguments: str
+    arguments: dict[str, Any] | None
+
+
+@dataclass(frozen=True)
+class ModelTurn:
+    """What a model answered in one turn: the tools it asks for, its answer, or both."""
+
+    text: str | None
+    calls: tuple[ToolCall, ...] = ()
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    """What one call returned, as the model is shown it on its next turn."""
+
+    call_id: str
+    content: str
+    is_error: bool = False
+
+
+@dataclass(frozen=True)
+class Exchange:
+    """One turn of the model and what each of its calls returned."""
+
+    turn: ModelTurn
+    results: tuple[ToolResult, ...]
+
+
+@runtime_checkable
+class ToolModel(Protocol):
+    """A provider that can be given tools. Each turn is asked afresh with the whole history, so
+    the provider keeps nothing between turns."""
+
+    name: str
+    model: str
+
+    async def next_turn(
+        self,
+        question: str,
+        history: Sequence[Exchange],
+        tools: Sequence[ToolSpec],
+        *,
+        system_prompt: str,
+        tools_allowed: bool,
+    ) -> tuple[ModelTurn, Usage]: ...

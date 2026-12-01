@@ -190,6 +190,12 @@ A desktop client that starts its servers itself uses the other transport, which 
 
 What it will not do is by construction, not by instruction: it holds no key that reads a customer or writes to an enterprise system, the gateway refuses its key a line test, everything but the health check asks for the key, a request that has the key is still turned away under a host name other than the loopback names, and with no key configured the HTTP endpoint answers nobody (the AWS host's settings hold none, so it is closed there).
 
+#### The staff desk's assistant: a client of its own
+
+The staff desk has a panel, "Ask the platform", where a member of staff asks a question in their own words and a model answers from these tools. For example: "Is there an outage on BLR-OLT-0002, and what credit would a 6-hour outage give on a $60 broadband plan?" The model chooses which tools to call and with what arguments, and reads what came back. The panel then shows the answer, and above it each call in order with its arguments and the tool's answer. It is an MCP client like any other ([ADR 0003](docs/adr/0003-read-only-tools-over-mcp.md), amendment of 30 November). It runs in the API, lists the tools from `care-mcp` at the start of every question, and offers the model only those the server declares read-only.
+
+It needs the model the demo uses (`CARE_LLM_PROVIDER=openai` and `OPENAI_API_KEY`) and `CARE_MCP_KEY`, both in `.env` for the API as well as for the server. Without them the panel says why it does not answer, and nothing else changes. Contact details, ids and long numbers in a question are masked before it goes to the model; a name or a street is not, so do not type a customer's details. A question may take at most 4 rounds of at most 4 tool calls, then one turn in which the model must answer without tools, and the same call is not made twice in a question. Each member of staff may ask 6 questions a minute, and all staff together 20. The assistant makes at most 30 tool calls a minute, half of what the server allows all its clients. The trail keeps who asked, the question's length and the tools called (`staff_assistant.question`), not the words. The model in a customer's conversation is still given no tool.
+
 ## Test it
 
 ```bash
@@ -299,7 +305,8 @@ All settings come from the environment. `.env.example` lists every variable; `ma
 | `OSS_KEY_EXECUTOR` | executor only | The only key that can write to enterprise systems |
 | `OSS_KEY_INGEST` | feed consumer only | Reads the NOC event feed and nothing else |
 | `OSS_KEY_MCP` | MCP server only | Reads the status of a node and nothing else: the gateway refuses it a line test, a customer, a write. Without it the network tool says it is not configured |
-| `CARE_MCP_KEY`, `CARE_MCP_HOST`, `CARE_MCP_PORT`, `CARE_MCP_CALLS_PER_MINUTE`, `CARE_MCP_ALLOWED_HOSTS` | MCP server | What an MCP client presents over HTTP (unset or shorter than 16 characters: the endpoint answers nobody); the listen address (8082); what all clients together may ask in a minute (60); host names it is served under beside the loopback names, for a proxy in front of it |
+| `CARE_MCP_KEY`, `CARE_MCP_HOST`, `CARE_MCP_PORT`, `CARE_MCP_CALLS_PER_MINUTE`, `CARE_MCP_ALLOWED_HOSTS` | MCP server; the key also API | What an MCP client presents over HTTP (unset or shorter than 16 characters: the endpoint answers nobody); the listen address (8082); what all clients together may ask in a minute (60); host names it is served under beside the loopback names, for a proxy in front of it. The API presents the key for the staff desk's assistant |
+| `CARE_STAFF_ASSISTANT_MCP_URL`, `CARE_STAFF_ASSISTANT_QUESTIONS_PER_MINUTE` | API | Where the staff desk's assistant reaches the MCP server (<http://127.0.0.1:8082/mcp>; the container stack sets `http://mcp:8082/mcp`); questions one member of staff may ask it in a minute (6) |
 | `OSS_KEY_ADMIN` | simulator controls | Scenario and fault injection. No care process holds it |
 | `CARE_STATUS_MAX_AGE_SECONDS`, `CARE_FEED_MAX_AGE_SECONDS` | orchestrator, executor, MCP server; the first also API | How old network evidence may be. The first is also how long a message, or the customer's page, may go on saying "none reported" after the status was read |
 | `CARE_SURGE_WAITING_CONTACTS`, `CARE_SURGE_WAITING_SECONDS` | API, orchestrator, MCP server | When the assistant counts as behind (surge mode): 200 contacts waiting for a turn, or more waiting than it handles at once and one of them for 15 s |
@@ -317,7 +324,7 @@ All settings come from the environment. `.env.example` lists every variable; `ma
 | `CARE_CREDIT_POLICY_PATH`, `CARE_CREDIT_REVIEW_ALL` | orchestrator, executor, MCP server | Policy file; whether credits at or under the policy limit wait for a person too (`false` as shipped: they do not). The orchestrator proposes a credit, the executor checks again before applying it, the MCP server quotes by them |
 | `CARE_APPROVAL_TTL_SECONDS` | orchestrator | How long an approval may wait |
 | `CARE_KNOWLEDGE_DIR` | `care-admin index-guides` | The knowledge pack whose router guides are indexed |
-| `CARE_LLM_PROVIDER`, `CARE_LLM_MODEL`, `ANTHROPIC_API_KEY`, `CARE_LLM_OPENAI_MODEL`, `CARE_LLM_OPENAI_REASONING_EFFORT`, `OPENAI_API_KEY`, `CARE_LLM_SIMULATED_LATENCY_SECONDS` | orchestrator | See "Language model" below |
+| `CARE_LLM_PROVIDER`, `CARE_LLM_MODEL`, `ANTHROPIC_API_KEY`, `CARE_LLM_OPENAI_MODEL`, `CARE_LLM_OPENAI_REASONING_EFFORT`, `OPENAI_API_KEY`, `CARE_LLM_SIMULATED_LATENCY_SECONDS` | orchestrator; the OpenAI ones also API, for the staff desk's assistant | See "Language model" below |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_HIDE_INPUTS`, `LANGSMITH_HIDE_OUTPUTS` | orchestrator | Traces of the workflow in LangSmith; off unless `LANGSMITH_TRACING=true`. See "Language model" below |
 | `MOCK_OSS_HOST`, `MOCK_OSS_PORT`, `MOCK_OSS_DB`, `MOCK_OSS_LINE_TEST_DELAY_MS` | mock gateway | Listen address, store, simulated line-test delay |
 

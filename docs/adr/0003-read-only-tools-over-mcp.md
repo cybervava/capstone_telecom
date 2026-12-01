@@ -1,6 +1,6 @@
 # ADR 0003: The platform's read-only tools over the Model Context Protocol
 
-Status: accepted, 25 November 2026, after the project review. The gateway behind it is the stand-in of assumption A1.
+Status: accepted, 25 November 2026, after the project review; amended 30 November 2026, when the staff desk was given an assistant that is a client of the server (see the amendment at the end). The gateway behind it is the stand-in of assumption A1.
 
 ## Context
 
@@ -46,7 +46,7 @@ The platform serves its read-only tools to MCP clients from a sixth process, `ca
 - Sign-in for each person or assistant, and scopes for each tool.
 - A route to it on the AWS host, and a key in that host's settings. Until then it is closed there.
 - Prompts and subscriptions of the protocol; two resources are served (the policy file and the router models that have a guide).
-- The customer-facing workflow does not call it, by decision.
+- The customer-facing workflow does not call it, by decision. Since 30 November the staff desk's assistant does (see the amendment).
 
 ## How it is shown
 
@@ -57,3 +57,29 @@ The platform serves its read-only tools to MCP clients from a sixth process, `ca
 | Its gateway key reads a node's status and is refused a line test | `tests/contract/test_adapters_against_mock.py`; every client against every route in `tests/mock_oss/test_auth.py` |
 | Without the key nobody is answered, on any path but the health check and under any prefix; with it, only under a loopback name | `tests/unit/test_mcp_http.py` |
 | It answers over HTTP on the running stack | `scripts/smoke.py`, journey 9 |
+
+## Amendment, 30 November 2026: the staff desk's assistant is a client
+
+The supervisor of the Context section ("is there an outage on that node, and what would the credit be?") had no assistant of the platform's own to ask: the server waited for one from outside. The staff desk now has one. Under "Ask the platform" a member of staff asks in their own words, and a model answers from the server's tools. It decides which tools to call and with what, the calls are made, it reads what came back, and the desk shows every call with its arguments and what it returned under the answer. The customer's path is unchanged: the model in it is given no tool.
+
+1. **A client like any other.** The assistant runs in the API process and reaches `care-mcp` over HTTP with `CARE_MCP_KEY`, as an outside client would. Nothing is written for it on the server's side. It lists the tools at the start of every question and offers the model the ones the server declares read-only (`read_only_hint`), with the server's own descriptions, schemas and instructions. A tool that writes, if one were ever added, would not be offered.
+2. **The calls are made by code, not by the model.** A call is made only if it names a tool that was offered and its arguments are a JSON object. The server then checks them against the tool's declared bounds. A call the same as one made earlier in the question is not made again. Every call is answered, with a refusal when it is not made, so the model always knows what it got.
+3. **Bounded.** At most 4 rounds of at most 4 calls, then one more turn with the tools withheld, in which the model must answer from what it has. Each turn has the gateway's timeout (8 s), and the whole question has 45 s. A member of staff may ask 6 questions a minute, and all staff together 20. All the assistant's questions together make at most 30 tool calls a minute, half of the server's limit of 60 for all its clients, so that the assistant cannot use up the share of another client.
+4. **Masked and kept short.** The question is masked by shape before it leaves: contact details, customer and service ids, and long numbers, which a member of staff may paste into it. A name or a street typed into it is not caught, since the platform has no record to mask it by. The panel asks staff not to type a customer's details. The trail keeps who asked, the question's length, the tools called and how it ended (`staff_assistant.question`). It keeps neither the question's words nor the answer's. Each call is also in the trail under the server's client name (`mcp.tool:…`).
+5. **A reader, for staff.** The answer goes to the member of staff who asked and to no customer. Nothing it says is acted on by the platform.
+
+What it costs:
+
+- The API process now calls a model, and holds the model's key and the MCP client key. It still holds no gateway key, and the intake calls neither.
+- One more model whose words can be wrong. Nothing in code checks its answer against what the tools returned, so every call and what it returned is shown beside the answer: a person reads the evidence, not only the summary.
+- A fault partway through a question, such as the connection to the server lost, ends it with no answer. The desk is told so, and the question is on record as `FAILED`.
+- Only the OpenAI provider is given tools (decision D2). With the keyword rules, or without the MCP key, the desk is told that the assistant is off, and the rest of the API is unchanged. On the AWS host the server holds no key (point 6 above), so the assistant is off there until one is set for both processes.
+- The trail joins the question to its calls by time and actor, not by one correlation id: the server issues its own ids (`mcp-…`).
+
+| Claim | Evidence |
+|---|---|
+| Only tools the server declares read-only are offered; a tool not offered, arguments that are not a JSON object, a call made earlier in the question, and a call beyond the assistant's 30 a minute are never sent; every call is answered; the rounds, the calls of a turn, a turn's time and the question's time are bounded; a model that fails, or a deadline, ends the question with the calls made so far, one still out included | `tests/unit/staff_assistant/test_loop.py`, `test_mcp_client.py` |
+| Personal data typed into a question does not reach the model | `tests/unit/staff_assistant/test_loop.py` |
+| Over HTTP the key is presented and the server's four tools are listed; with another key nothing is; in the container stack the server is reached by its service name | `tests/unit/staff_assistant/test_mcp_client.py` |
+| With the platform's server behind it, a node is checked by the platform's rule, a credit is quoted and nothing is applied, an argument out of bounds is refused by the server, and the call is in the trail | `tests/integration/test_staff_assistant_mcp.py` |
+| Staff only, 6 questions a minute each and 20 for all staff; on record without the question's words; said plainly, and kept on record, when the tools, the model or the connection to the tools fail | `tests/integration/api/test_staff_assistant_api.py`, `test_role_matrix.py` |

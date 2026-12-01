@@ -267,6 +267,8 @@ el("sign-form").addEventListener("submit", async (event) => {
     Object.assign(state, { token: signed.token, role, who: `${role}:${name}` });
     el("staff-key").value = "";
     closeCase();
+    // What someone else asked is not left on the desk for the next person.
+    clearAsk();
     clearInterval(state.timer);
     state.timer = setInterval(refresh, REFRESH_MS);
     await refresh();
@@ -291,5 +293,98 @@ el("done-form").addEventListener("submit", async (event) => {
   } catch (error) {
     el("case-status").textContent = `Not recorded: ${error.message}`;
     el("done").disabled = false;
+  }
+});
+
+// --- ask the platform ----------------------------------------------------------------------------
+// A model answers from the platform's read-only tools (its MCP server). Every call it made is
+// shown in order, with what came back, above its answer.
+
+const NETWORK_STATES = new Set(["ACTIVE", "CONFIRMED_CLEAR", "UNKNOWN"]);
+const ENDED = {
+  ROUND_LIMIT: "The model kept asking for tools after its last round.",
+  MODEL_FAILED: "The model did not answer.",
+  DEADLINE: "The question ran out of time.",
+};
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function argumentsOf(made) {
+  if (!made.arguments) return "arguments the model wrote were not readable";
+  const pairs = Object.entries(made.arguments).map(([name, value]) => `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+  return pairs.length ? pairs.join(" · ") : "no arguments";
+}
+
+// What came back, in a word or two: the state of a node, the amount of a quote.
+function verdictOf(made) {
+  const chip = (stateName, text) => node("span", { className: "chip", dataset: { state: stateName }, text });
+  if (!made.ok) return chip("refused", "not answered");
+  const result = made.result ?? {};
+  if (made.tool === "check_network_status" && NETWORK_STATES.has(result.state)) {
+    return chip(result.state, result.state.replace("_", " ").toLowerCase());
+  }
+  if (made.tool === "quote_service_credit") {
+    return chip("quote", result.eligible ? `${money(result.amount_usd)} quoted` : "no credit due");
+  }
+  if (made.tool === "search_router_guide") return chip("quote", plural((result.sections ?? []).length, "section"));
+  return chip("quote", "answered");
+}
+
+function callItem(made, index) {
+  const body = node("pre", { className: "call__body", text: made.ok ? JSON.stringify(made.result, null, 2) : made.error });
+  return node(
+    "li",
+    { className: "call", dataset: { ok: String(made.ok) } },
+    node("span", { className: "call__n", text: String(index + 1) }),
+    node("code", { className: "call__tool", text: made.tool }),
+    verdictOf(made),
+    node("code", { className: "call__args", text: argumentsOf(made) }),
+    node("details", { className: "working" }, node("summary", { text: made.ok ? "What came back" : "Why not" }), body),
+  );
+}
+
+function showAnswer(result) {
+  el("ask-calls").replaceChildren(...result.calls.map(callItem));
+  el("ask-answer").hidden = false;
+  el("ask-answer").dataset.outcome = result.outcome;
+  el("ask-answer-text").textContent = result.answer
+    ?? `No answer. ${ENDED[result.outcome] ?? ""}${result.error ? ` (${result.error})` : ""}`;
+  el("ask-meta").textContent = `${result.model ?? "no model"} · ${plural(result.turns, "turn")} · ${plural(result.calls.length, "tool call")}`;
+}
+
+function clearAsk() {
+  el("ask-status").textContent = "";
+  el("ask-calls").replaceChildren();
+  el("ask-answer").hidden = true;
+}
+
+el("ask-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!state.token) {
+    el("ask-status").textContent = "Sign in first.";
+    return;
+  }
+  const question = el("ask-question").value.trim();
+  if (question.length < 3) {
+    el("ask-status").textContent = "Write the question first.";
+    return;
+  }
+  clearAsk();
+  el("ask").disabled = true;
+  el("ask-status").textContent = "Asking. The model may call several tools before it answers.";
+  try {
+    showAnswer(await call("/v1/staff-assistant/questions", { method: "POST", body: { question } }));
+    el("ask-status").textContent = "";
+  } catch (error) {
+    el("ask-status").textContent = `Not answered: ${error.message}`;
+  } finally {
+    el("ask").disabled = false;
+  }
+});
+
+// Ctrl+Enter (or ⌘+Enter) asks; Enter alone starts a new line.
+el("ask-question").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    el("ask-form").requestSubmit();
   }
 });

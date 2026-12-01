@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: str = ""
     # What all clients together may ask in a minute. Counted in the one MCP process.
     mcp_calls_per_minute: int = Field(default=60, ge=1, le=6000)
+    # The staff desk's assistant (in the API process) is one such client: it reaches the server
+    # here with CARE_MCP_KEY, and its model is the configured one (CARE_LLM_PROVIDER).
+    staff_assistant_mcp_url: str = "http://127.0.0.1:8082/mcp"
+    # Questions one member of staff may ask it in a minute. Each may take several model calls.
+    staff_assistant_questions_per_minute: int = Field(default=6, ge=1, le=600)
 
     oss_base_url: str = "http://127.0.0.1:8081"
     # A dependency that fails this many times in a row is rested for this long (seconds) before

@@ -4,7 +4,8 @@ name: skylink-care
 # file. Each process is given only the variables it needs: the API holds no gateway key at all,
 # the orchestrator holds the read-only agent keys, the feed consumer holds the one key that can
 # read the NOC event feed, only the executor holds the write key, and the MCP server holds one
-# key that can read a node's status.
+# key that can read a node's status. For the staff desk's assistant the API also holds the
+# model's key and the MCP server's client key: it reads through that server and nothing else.
 #
 #   make up          PostgreSQL only (processes run on the host with scripts/dev_stack.sh)
 #   make stack-up    everything in containers, including data generation and seeding
@@ -115,6 +116,16 @@ services:
       CARE_SURGE_WAITING_CONTACTS: ${CARE_SURGE_WAITING_CONTACTS:-200}
       CARE_SURGE_WAITING_SECONDS: ${CARE_SURGE_WAITING_SECONDS:-15}
       CARE_WORKER_CONCURRENCY: ${CARE_WORKER_CONCURRENCY:-8}
+      # The staff desk's assistant: a model given the MCP server's read-only tools. It answers
+      # only with CARE_LLM_PROVIDER=openai and CARE_MCP_KEY set; otherwise the desk is told it is
+      # off, and nothing else of the API changes.
+      CARE_LLM_PROVIDER: ${CARE_LLM_PROVIDER:-offline}
+      CARE_LLM_OPENAI_MODEL: ${CARE_LLM_OPENAI_MODEL:-gpt-5.4-mini-2026-03-17}
+      CARE_LLM_OPENAI_REASONING_EFFORT: ${CARE_LLM_OPENAI_REASONING_EFFORT:-low}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      CARE_MCP_KEY: ${CARE_MCP_KEY:-}
+      CARE_STAFF_ASSISTANT_MCP_URL: http://mcp:8082/mcp
+      CARE_STAFF_ASSISTANT_QUESTIONS_PER_MINUTE: ${CARE_STAFF_ASSISTANT_QUESTIONS_PER_MINUTE:-6}
     ports:
       - "127.0.0.1:${CARE_API_PORT:-8080}:8080"
     healthcheck:
@@ -242,7 +253,8 @@ services:
       CARE_MCP_PORT: "8082"
       CARE_MCP_KEY: ${CARE_MCP_KEY:-}
       CARE_MCP_CALLS_PER_MINUTE: ${CARE_MCP_CALLS_PER_MINUTE:-60}
-      CARE_MCP_ALLOWED_HOSTS: ${CARE_MCP_ALLOWED_HOSTS:-}
+      # The API's staff assistant reaches it by its service name on the stack's network.
+      CARE_MCP_ALLOWED_HOSTS: mcp:8082,${CARE_MCP_ALLOWED_HOSTS:-}
       CARE_OSS_BASE_URL: http://mock-oss:8081
       CARE_OSS_BREAKER_FAILURES: ${CARE_OSS_BREAKER_FAILURES:-5}
       CARE_OSS_BREAKER_REST_SECONDS: ${CARE_OSS_BREAKER_REST_SECONDS:-10}

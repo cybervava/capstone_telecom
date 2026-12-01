@@ -82,6 +82,27 @@
       </form>
       <p id="case-status" class="status" role="status"></p>
     </section>
+
+    <section class="panel panel--ask" aria-labelledby="ask-heading">
+      <div class="panel__head">
+        <h2 id="ask-heading">Ask the platform</h2>
+        <span class="chip" data-state="tools">read-only tools · MCP</span>
+      </div>
+      <p class="hint">A model answers from the platform's own tools: a node's status, a router's guide, the credit policy, the platform's state. It sees no customer and changes nothing, and every call it makes is shown under its answer. Do not type a customer's details.</p>
+      <form method="post" id="ask-form" class="composer ask">
+        <label class="visually-hidden" for="ask-question">Question for the platform</label>
+        <textarea id="ask-question" rows="2" minlength="3" maxlength="500" required
+                  placeholder="Is there an outage on BLR-OLT-0002? What credit would a 6-hour outage give on a $60 broadband plan?"></textarea>
+        <button type="submit" id="ask">Ask</button>
+      </form>
+      <p id="ask-status" class="status" role="status"></p>
+      <ol id="ask-calls" class="calls" aria-label="Tools the model called, in order"></ol>
+      <div id="ask-answer" class="answer" aria-live="polite" hidden>
+        <h3>Answer</h3>
+        <p id="ask-answer-text"></p>
+        <p id="ask-meta" class="hint"></p>
+      </div>
+    </section>
   </main>
 
   <script type="module" src="staff.js"></script>
