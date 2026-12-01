@@ -37,6 +37,10 @@ against SkyLink's systems. They are what a general-purpose base image carries. A
 smaller base for the production image (distroless, or a slim image rebuilt on each release)
 would remove most of them; that belongs to the deployment work.
 
+## 30 November: fixes published after the base image was built
+
+The pipeline of 30 November ([3135486399](https://gitlab.com/prathap.aneesh/capstone_telecom/-/pipelines/3135486399)) passed every check and then failed its image scan on six HIGH vulnerabilities, each with a fixed Debian package: `libpam-modules`, `libpam-modules-bin`, `libpam-runtime` and `libpam0g` (CVE-2025-6020), `libzstd1` (CVE-2026-124851) and `zlib1g` (CVE-2026-85091). The fixes came out after the base tag `python:3.12-slim-bookworm` was last rebuilt, so `--pull` did not bring them. The runtime stage now applies Debian's published fixes when the image is built (`apt-get upgrade`). Built and scanned by hand the same way: 296 MB, with `libpam0g 1.5.2-6+deb12u3`, `libzstd1 1.5.4+dfsg2-5+deb12u1` and `zlib1g 1:1.2.13.dfsg-1+deb12u1`. The CI command above found **none**. The cost is an image that depends on the day it is built, which is what the scan asks for.
+
 ## A fault in the first CI job, found by running it by hand
 
 Trivy also looks for secrets by default. It reports 11 "CRITICAL" findings of the kind

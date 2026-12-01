@@ -16,6 +16,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
 FROM python:3.12-slim-bookworm AS runtime
+# The fixes Debian has published since the base image was built. The image scan fails on a HIGH
+# or CRITICAL vulnerability that has a fix (on 30 Nov: libpam, libzstd1 and zlib1g), and the
+# base tag is rebuilt later than Debian publishes.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system care && useradd --system --gid care --home-dir /app care \
     && mkdir -p /state /data/generated && chown care:care /state /data/generated
 WORKDIR /app
