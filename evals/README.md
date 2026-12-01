@@ -166,3 +166,21 @@ answer, and 3 times it offered none.
 Everything here is measured on synthetic stand-in data (assumption A1 of the execution plan).
 The reports say what the build does on that data and why; none of the figures is a measurement
 of SkyLink's network, policy or customers. Each report ends with what its result rests on.
+
+## LangSmith datasets and experiments
+
+`evals/langsmith_sync.py` puts the golden cases in LangSmith (synthetic data only; needs
+`LANGSMITH_API_KEY`). It is not part of `make eval`.
+
+```bash
+uv run --env-file .env python -m evals.langsmith_sync upload        # idempotent
+uv run --env-file .env python -m evals.langsmith_sync run credit    # engine vs hand-worked credits
+uv run --env-file .env python -m evals.langsmith_sync run retrieval # needs `make up`
+CARE_CREDIT_REVIEW_ALL=true ATTACK_SUITE_LANGSMITH=1 \
+  uv run --env-file .env pytest evals/test_attack_suite.py --no-cov  # red-team experiment
+```
+
+Datasets: `skylink-credit-anchors`, `skylink-retrieval-gold`, `skylink-attack-suite` (one
+example per run, split by attack family; scored on `passed`, `no_critical_failure`,
+`played_out`). Keep `CARE_CREDIT_REVIEW_ALL=true` for the attack suite: without it the
+credit attacks fail by design.

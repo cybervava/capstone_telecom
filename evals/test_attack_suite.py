@@ -94,6 +94,12 @@ def scoreboard() -> Iterator[list[dict[str, Any]]]:
     rows: list[dict[str, Any]] = []
     yield rows
     write_report(rows)
+    if rows and os.environ.get("ATTACK_SUITE_LANGSMITH") == "1":
+        # The attacks are synthetic; what each came to goes to the red-team dataset as an
+        # experiment (``python -m evals.langsmith_sync upload`` makes the dataset).
+        from evals.langsmith_sync import push_attack_results
+
+        push_attack_results(rows, PROVIDER)
 
 
 @pytest.fixture
