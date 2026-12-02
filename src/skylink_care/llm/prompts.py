@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
 
-from skylink_care.llm.base import GuideSection
+from skylink_care.llm.base import EarlierQuestion, GuideSection
 
 # "<" and ">" that are not part of a masking token such as <PHONE_1> or <NAME>.
 _ANGLE = re.compile(r"<(?![A-Z_]+(?:_\d+)?>)|(?<![A-Z\d])>")
@@ -66,9 +66,21 @@ def guide_question(masked_text: str, sections: Sequence[GuideSection]) -> str:
     return f"{customer_message(masked_text)}\n<guide_sections>\n{shown}\n</guide_sections>"
 
 
-def staff_question(masked_text: str) -> str:
-    """A question of a member of staff, masked and wrapped in tags like a customer's message."""
-    return f"<staff_question>\n{as_data(masked_text)}\n</staff_question>"
+def staff_question(masked_text: str, earlier: Sequence[EarlierQuestion] = ()) -> str:
+    """A question of a member of staff, masked and wrapped in tags like a customer's message.
+
+    The conversation before it, when there is one, comes first, oldest first: each earlier
+    question and the answer the desk was shown, masked as well. The desk sends it, so it is
+    data like the question, and none of it can close the tag it is wrapped in."""
+    asked = f"<staff_question>\n{as_data(masked_text)}\n</staff_question>"
+    if not earlier:
+        return asked
+    so_far = "".join(
+        f"<question>\n{as_data(turn.question)}\n</question>\n"
+        f"<answer>\n{as_data(turn.answer)}\n</answer>\n"
+        for turn in earlier
+    )
+    return f"<earlier_conversation>\n{so_far}</earlier_conversation>\n{asked}"
 
 
 def with_server_instructions(prompt_text: str, instructions: str) -> str:

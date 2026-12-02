@@ -87,8 +87,10 @@
       <div class="panel__head">
         <h2 id="ask-heading">Ask the platform</h2>
         <span class="chip" data-state="tools">read-only tools · MCP</span>
+        <button type="button" class="quiet" id="ask-clear" disabled>Clear conversation</button>
       </div>
-      <p class="hint">A model answers from the platform's own tools: a node's status, a router's guide, the credit policy, the platform's state. It sees no customer and changes nothing, and every call it makes is shown, in order, above its answer. Do not type a customer's details.</p>
+      <p class="hint">A model answers from the platform's own tools: a node's status, a router's guide, the credit policy, the platform's state. It sees no customer and changes nothing, and every call it makes is shown, in order, above its answer. The conversation stays until you clear it or someone else signs in, so a follow-up such as "and BLR-OLT-0003?" is understood: with each question the model is shown up to 8 of the last questions it answered, and its answers. Do not type a customer's details.</p>
+      <ol id="ask-thread" class="exchanges" aria-live="polite" aria-label="This conversation, oldest first"></ol>
       <form method="post" id="ask-form" class="composer ask">
         <label class="visually-hidden" for="ask-question">Question for the platform</label>
         <textarea id="ask-question" rows="2" minlength="3" maxlength="500" required
@@ -96,12 +98,6 @@
         <button type="submit" id="ask">Ask</button>
       </form>
       <p id="ask-status" class="status" role="status"></p>
-      <ol id="ask-calls" class="calls" aria-label="Tools the model called, in order"></ol>
-      <div id="ask-answer" class="answer" aria-live="polite" hidden>
-        <h3>Answer</h3>
-        <p id="ask-answer-text"></p>
-        <p id="ask-meta" class="hint"></p>
-      </div>
     </section>
   </main>
 

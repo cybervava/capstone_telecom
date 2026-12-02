@@ -19,7 +19,9 @@ import structlog
 from skylink_care.config import MissingSecretError, Settings
 from skylink_care.guardrails.pii import mask_pii
 from skylink_care.llm.base import (
+    STAFF_TURN_TIMEOUT_SECONDS,
     CallRecord,
+    EarlierQuestion,
     Exchange,
     GuideAnswer,
     GuideProvider,
@@ -81,10 +83,12 @@ class LLMGateway:
         *,
         fallback: TriageProvider | None = None,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        staff_timeout_seconds: float = STAFF_TURN_TIMEOUT_SECONDS,
     ) -> None:
         self._primary = primary
         self._fallback = fallback or OfflineProvider()
         self._timeout_seconds = timeout_seconds
+        self._staff_timeout_seconds = staff_timeout_seconds
 
     async def read_contact(
         self,
@@ -179,19 +183,26 @@ class LLMGateway:
         history: Sequence[Exchange],
         tools: Sequence[ToolSpec],
         *,
+        earlier: Sequence[EarlierQuestion] = (),
         server_instructions: str,
         tools_allowed: bool,
         correlation_id: str | None = None,
     ) -> StaffTurn:
         """One turn of the staff desk's assistant. Never raises: a model that fails or is too
         slow is recorded with why, and the turn has no answer. Nothing stands in for it: the
-        rules cannot call a tool, and a person reads the result on the desk.
+        rules cannot call a tool, and a person reads the result on the desk. So a turn has a
+        time limit of its own, longer than that of a customer's reading.
 
         The question is masked here like a customer's message, with nothing known to mask by
-        value: a member of staff may paste a customer's number or id into it. What the tools
-        returned is the platform's own data, which holds nothing of a customer, and is shown as
-        it came."""
+        value: a member of staff may paste a customer's number or id into it. So is
+        ``earlier``, the conversation before it, questions and answers alike: the desk sends it
+        back with every question. What the tools returned is the platform's own data, which
+        holds nothing of a customer, and is shown as it came."""
         masked = mask_pii(question)
+        so_far = tuple(
+            EarlierQuestion(mask_pii(turn.question).text, mask_pii(turn.answer).text)
+            for turn in earlier
+        )
         prompt = load_prompt("staff_assistant")
         started = time.monotonic()
         provider = self._primary
@@ -200,11 +211,12 @@ class LLMGateway:
                 None, self._record(provider, prompt.version, Usage(), started, error="no_tools")
             )
         try:
-            async with asyncio.timeout(self._timeout_seconds):
+            async with asyncio.timeout(self._staff_timeout_seconds):
                 turn, usage = await provider.next_turn(
                     masked.text,
                     history,
                     tools,
+                    earlier=so_far,
                     system_prompt=with_server_instructions(prompt.text, server_instructions),
                     tools_allowed=tools_allowed,
                 )

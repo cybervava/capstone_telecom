@@ -91,7 +91,12 @@ def build_server(tools: CareTools) -> MCPServer:
     async def check_network_status(
         node_id: Annotated[
             str,
-            Field(pattern=NODE_ID, description="The network node, as Network Monitoring names it"),
+            Field(
+                pattern=NODE_ID,
+                description="The network node, as Network Monitoring names it, such as"
+                " BLR-OLT-0002 (broadband) or BLR-TWR-0001 (mobile). It is not a router model:"
+                " AL-AX18 is a customer's router, not a node.",
+            ),
         ],
     ) -> NetworkStatus:
         """What is known about one network node right now: ACTIVE (an outage is confirmed, with

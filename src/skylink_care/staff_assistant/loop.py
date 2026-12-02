@@ -6,6 +6,10 @@ that was offered, with arguments that are a JSON object, and the server then che
 against the tool's declared bounds. What came back is shown to the model on its next turn, and
 every call is kept for the desk to see under the answer.
 
+A question may come with the conversation before it, as the desk keeps it: each earlier
+question and the answer that was shown. Every turn is shown it, masked, to tell what a
+follow-up is about ("and that node?"). It is not evidence, and the platform keeps none of it.
+
 Everything is bounded. A question has at most ``MAX_ROUNDS`` turns in which the model may ask
 for tools, and at most ``MAX_CALLS_PER_TURN`` calls of one turn are made; a call the same as one
 made earlier in the question is not made again. After the last round the model is asked once
@@ -23,12 +27,20 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
 from skylink_care.api.ratelimit import RateLimiter, per_minute
-from skylink_care.llm.base import CallRecord, Exchange, ToolCall, ToolResult, ToolSpec
+from skylink_care.llm.base import (
+    CallRecord,
+    EarlierQuestion,
+    Exchange,
+    ToolCall,
+    ToolResult,
+    ToolSpec,
+)
 from skylink_care.llm.gateway import LLMGateway
 from skylink_care.staff_assistant.mcp_client import ToolBox, ToolSession, as_json
 
@@ -122,19 +134,33 @@ class StaffAssistant:
         self._deadline_seconds = deadline_seconds
         self._call_limit = call_limit or per_minute(TOOL_CALLS_PER_MINUTE)
 
-    async def ask(self, question: str, *, correlation_id: str) -> StaffAnswer:
-        """Answer one question. ``ToolsUnreachable`` when the tools cannot even be listed:
-        nothing has been asked of the model then."""
+    async def ask(
+        self,
+        question: str,
+        *,
+        earlier: Sequence[EarlierQuestion] = (),
+        correlation_id: str,
+    ) -> StaffAnswer:
+        """Answer one question, in the light of ``earlier``: the conversation before it, as the
+        desk sends it (the platform keeps none). ``ToolsUnreachable`` when the tools cannot even
+        be listed: nothing has been asked of the model then."""
         async with self._tools.session() as session:
             tally = _Tally()
             try:
                 async with asyncio.timeout(self._deadline_seconds):
-                    return await self._converse(question, session, tally, correlation_id)
+                    return await self._converse(
+                        question, tuple(earlier), session, tally, correlation_id
+                    )
             except TimeoutError:
                 return tally.ended(Outcome.DEADLINE, error="deadline")
 
     async def _converse(
-        self, question: str, session: ToolSession, tally: _Tally, correlation_id: str
+        self,
+        question: str,
+        earlier: tuple[EarlierQuestion, ...],
+        session: ToolSession,
+        tally: _Tally,
+        correlation_id: str,
     ) -> StaffAnswer:
         history: list[Exchange] = []
         offered = tuple(session.offered)
@@ -144,6 +170,7 @@ class StaffAssistant:
                 question,
                 history,
                 offered,
+                earlier=earlier,
                 server_instructions=session.instructions,
                 tools_allowed=tools_allowed,
                 correlation_id=correlation_id,

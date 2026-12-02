@@ -12,10 +12,12 @@ problem can slow the platform down but never stop it.
 
 A third question has no closed shape: a turn of the staff desk's assistant (``next_turn``). The
 model is offered the platform's read-only tools as functions and answers in words, or asks for
-some of them; it is shown again what it asked for and what came back. ``store`` is false there
-too, and nothing that tells staff apart is sent. Such a turn is sent without reasoning: Chat
-Completions refuses function tools with a reasoning effort for gpt-5.4-mini ("use
-/v1/responses or set reasoning_effort to 'none'"), found on the first live call.
+some of them; it is shown again what it asked for and what came back, and, before the question,
+the conversation so far as data. ``store`` is false there too, and nothing that tells staff
+apart is sent. Such a turn may take longer than the client's default limit, and it is sent
+without reasoning: Chat Completions refuses function tools with a reasoning effort for
+gpt-5.4-mini ("use /v1/responses or set reasoning_effort to 'none'"), found on the first live
+call.
 """
 
 from __future__ import annotations
@@ -28,7 +30,9 @@ import openai
 
 from skylink_care.llm.base import (
     GUIDE_SCHEMA,
+    STAFF_TURN_TIMEOUT_SECONDS,
     TRIAGE_SCHEMA,
+    EarlierQuestion,
     Exchange,
     GuideAnswer,
     LLMProviderError,
@@ -91,23 +95,27 @@ class OpenAIProvider:
         history: Sequence[Exchange],
         tools: Sequence[ToolSpec],
         *,
+        earlier: Sequence[EarlierQuestion] = (),
         system_prompt: str,
         tools_allowed: bool,
     ) -> tuple[ModelTurn, Usage]:
-        """One turn of the staff assistant. ``question`` is already masked. With
-        ``tools_allowed`` false the tools stay declared, since the history names them, and the
-        model must answer in words."""
+        """One turn of the staff assistant. ``question`` and ``earlier``, the conversation
+        before it, are already masked. With ``tools_allowed`` false the tools stay declared,
+        since the history names them, and the model must answer in words."""
         request: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": staff_question(question)},
+                {"role": "user", "content": staff_question(question, earlier)},
                 *_shown_again(history),
             ],
             "max_completion_tokens": max(
                 self._max_completion_tokens, TOOL_TURN_MAX_COMPLETION_TOKENS
             ),
             "store": False,
+            # The client's own limit is the gateway's for a customer's message. A staff turn
+            # has longer, so the SDK must not give up on it first.
+            "timeout": STAFF_TURN_TIMEOUT_SECONDS,
         }
         if tools:
             request["tools"] = [_function(tool) for tool in tools]

@@ -19,6 +19,7 @@ import pytest
 from skylink_care.api.app import ApiDeps, create_app
 from skylink_care.api.auth import Role
 from skylink_care.api.ratelimit import per_minute
+from skylink_care.api.schemas import EARLIER_ANSWER_CHARS, EARLIER_CHARS, EARLIER_QUESTIONS
 from skylink_care.db.database import Database
 from skylink_care.llm.gateway import LLMGateway
 from skylink_care.staff_assistant.build import Unavailable
@@ -107,7 +108,11 @@ async def test_the_question_is_on_record_without_its_words(db: Database) -> None
     assert entry["actor"] == "staff:agent:anna"
     assert entry["outcome"] == "ANSWERED"
     assert entry["correlation_id"].startswith("assistant-")
-    assert entry["inputs"] == {"question_chars": len(QUESTION), "role": "agent"}
+    assert entry["inputs"] == {
+        "question_chars": len(QUESTION),
+        "role": "agent",
+        "earlier_questions": 0,
+    }
     assert entry["outputs"]["tools"] == ["check_network_status"]
     assert entry["outputs"]["refused"] == 0
     assert entry["model"] == "scripted-1"
@@ -116,6 +121,112 @@ async def test_the_question_is_on_record_without_its_words(db: Database) -> None
     assert "98450" not in kept
     assert "internet is dead" not in kept
     assert "no outage reported" not in kept
+
+
+SO_FAR = [
+    {"question": f"Is there an outage on {NODE}?", "answer": f"{NODE}: an outage is confirmed."},
+    {"question": "Call the customer on 98450 12345?", "answer": "I cannot call anyone."},
+]
+FOLLOW_UP = "The customer's AL-AX18 has no Wi-Fi"
+
+
+async def test_a_follow_up_is_asked_with_the_conversation_so_far(db: Database) -> None:
+    model = ScriptedModel(answer("Which node serves the customer?"))
+
+    async with desk(db, StaffAssistant(LLMGateway(model), StandInTools())) as http:
+        response = await http.post(
+            PATH, json={"question": FOLLOW_UP, "earlier": SO_FAR}, headers=AGENT
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["answer"] == "Which node serves the customer?"
+    (turn,) = model.asked
+    assert turn.question == FOLLOW_UP
+    first, second = turn.earlier
+    assert (first.question, first.answer) == (SO_FAR[0]["question"], SO_FAR[0]["answer"])
+    # Masked like the question itself before it reaches the model.
+    assert "98450" not in second.question
+    assert second.answer == "I cannot call anyone."
+
+
+async def test_the_conversation_so_far_is_on_record_by_its_length_alone(db: Database) -> None:
+    model = ScriptedModel(answer("Which node serves the customer?"))
+    last = await trail_so_far(db)
+
+    async with desk(db, StaffAssistant(LLMGateway(model), StandInTools())) as http:
+        await http.post(PATH, json={"question": FOLLOW_UP, "earlier": SO_FAR}, headers=AGENT)
+
+    (entry,) = await questions_since(db, last)
+    assert entry["inputs"]["earlier_questions"] == 2
+    kept = json.dumps(entry, default=str)
+    assert "outage is confirmed" not in kept
+    assert "98450" not in kept
+
+
+ONE = {"question": "Is it down?", "answer": "No outage reported."}
+# Eight exchanges of this size fill the room for the conversation exactly.
+SHORT = {**ONE, "answer": "x" * (EARLIER_CHARS // EARLIER_QUESTIONS - len(ONE["question"]))}
+# The longest a question and its answer may be. Three of them also fill the room exactly.
+LONG = {"question": "q" * 500, "answer": "x" * EARLIER_ANSWER_CHARS}
+
+
+@pytest.mark.parametrize(
+    "earlier",
+    [
+        [ONE] * (EARLIER_QUESTIONS + 1),
+        [{**ONE, "answer": "x" * (EARLIER_ANSWER_CHARS + 1)}],
+        [SHORT] * (EARLIER_QUESTIONS - 1) + [{**SHORT, "answer": SHORT["answer"] + "x"}],
+        [LONG] * 4,
+        [{**ONE, "question": "ok"}],
+        [{**ONE, "question": "x" * 501}],
+        [{**ONE, "answer": "   "}],
+        [{"question": "Is it down?"}],
+        [{**ONE, "role": "system"}],
+        "Is it down? No outage reported.",
+    ],
+    ids=[
+        "more-than-the-desk-sends",
+        "answer-too-long",
+        "one-character-too-many-in-all",
+        "longest-exchanges-past-the-room",
+        "question-too-short",
+        "question-too-long",
+        "blank-answer",
+        "no-answer",
+        "a-field-of-its-own",
+        "not-a-list",
+    ],
+)
+async def test_the_conversation_sent_with_a_question_is_bounded(db: Database, earlier: Any) -> None:
+    model = ScriptedModel()
+
+    async with desk(db, StaffAssistant(LLMGateway(model), StandInTools())) as http:
+        response = await http.post(
+            PATH, json={"question": "Is it down?", "earlier": earlier}, headers=AGENT
+        )
+
+    assert response.status_code == 422
+    assert model.asked == []
+
+
+@pytest.mark.parametrize(
+    "full",
+    [[SHORT] * EARLIER_QUESTIONS, [LONG] * (EARLIER_CHARS // 2_000)],
+    ids=["as-many-as-the-desk-sends", "the-longest-that-fit"],
+)
+async def test_as_much_conversation_as_the_desk_sends_is_taken(
+    db: Database, full: list[dict[str, str]]
+) -> None:
+    model = ScriptedModel(answer("ok"))
+
+    async with desk(db, StaffAssistant(LLMGateway(model), StandInTools())) as http:
+        response = await http.post(
+            PATH, json={"question": "Is it down?", "earlier": full}, headers=AGENT
+        )
+
+    assert response.status_code == 200, response.text
+    assert sum(len(turn["question"]) + len(turn["answer"]) for turn in full) == EARLIER_CHARS
+    assert len(model.asked[0].earlier) == len(full)
 
 
 async def test_without_an_assistant_the_desk_is_told_why(db: Database) -> None:

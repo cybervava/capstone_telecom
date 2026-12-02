@@ -44,7 +44,7 @@ The platform serves its read-only tools to MCP clients from a sixth process, `ca
 ## Not built
 
 - Sign-in for each person or assistant, and scopes for each tool.
-- A route to it on the AWS host, and a key in that host's settings. Until then it is closed there.
+- A route to it from outside the AWS host: the proxy does not serve it. A key is now set there, for the staff desk's assistant, which reaches the server over the stack's own network.
 - Prompts and subscriptions of the protocol; two resources are served (the policy file and the router models that have a guide).
 - The customer-facing workflow does not call it, by decision. Since 30 November the staff desk's assistant does (see the amendment).
 
@@ -64,8 +64,8 @@ The supervisor of the Context section ("is there an outage on that node, and wha
 
 1. **A client like any other.** The assistant runs in the API process and reaches `care-mcp` over HTTP with `CARE_MCP_KEY`, as an outside client would. Nothing is written for it on the server's side. It lists the tools at the start of every question and offers the model the ones the server declares read-only (`read_only_hint`), with the server's own descriptions, schemas and instructions. A tool that writes, if one were ever added, would not be offered.
 2. **The calls are made by code, not by the model.** A call is made only if it names a tool that was offered and its arguments are a JSON object. The server then checks them against the tool's declared bounds. A call the same as one made earlier in the question is not made again. Every call is answered, with a refusal when it is not made, so the model always knows what it got.
-3. **Bounded.** At most 4 rounds of at most 4 calls, then one more turn with the tools withheld, in which the model must answer from what it has. Each turn has the gateway's timeout (8 s), and the whole question has 45 s. A member of staff may ask 6 questions a minute, and all staff together 20. All the assistant's questions together make at most 30 tool calls a minute, half of the server's limit of 60 for all its clients, so that the assistant cannot use up the share of another client.
-4. **Masked and kept short.** The question is masked by shape before it leaves: contact details, customer and service ids, and long numbers, which a member of staff may paste into it. A name or a street typed into it is not caught, since the platform has no record to mask it by. The panel asks staff not to type a customer's details. The trail keeps who asked, the question's length, the tools called and how it ended (`staff_assistant.question`). It keeps neither the question's words nor the answer's. Each call is also in the trail under the server's client name (`mcp.tool:…`).
+3. **Bounded.** At most 4 rounds of at most 4 calls, then one more turn with the tools withheld, in which the model must answer from what it has. Each turn may take 20 s (the gateway's 8 s until 1 December: see the amendment of that day), and the whole question has 45 s. A member of staff may ask 6 questions a minute, and all staff together 20. All the assistant's questions together make at most 30 tool calls a minute, half of the server's limit of 60 for all its clients, so that the assistant cannot use up the share of another client.
+4. **Masked and kept short.** The question is masked by shape before it leaves: contact details, customer and service ids, and long numbers, which a member of staff may paste into it. A name or a street typed into it is not caught, since the platform has no record to mask it by. The panel asks staff not to type a customer's details. The trail keeps who asked, the question's length, how many earlier questions came with it, the tools called and how it ended (`staff_assistant.question`). It keeps neither the question's words nor the answer's. Each call is also in the trail under the server's client name (`mcp.tool:…`).
 5. **A reader, for staff.** The answer goes to the member of staff who asked and to no customer. Nothing it says is acted on by the platform.
 
 What it costs:
@@ -73,7 +73,7 @@ What it costs:
 - The API process now calls a model, and holds the model's key and the MCP client key. It still holds no gateway key, and the intake calls neither.
 - One more model whose words can be wrong. Nothing in code checks its answer against what the tools returned, so every call and what it returned is shown beside the answer: a person reads the evidence, not only the summary.
 - A fault partway through a question, such as the connection to the server lost, ends it with no answer. The desk is told so, and the question is on record as `FAILED`.
-- Only the OpenAI provider is given tools (decision D2). With the keyword rules, or without the MCP key, the desk is told that the assistant is off, and the rest of the API is unchanged. On the AWS host the server holds no key (point 6 above), so the assistant is off there until one is set for both processes.
+- Only the OpenAI provider is given tools (decision D2). With the keyword rules, or without the MCP key, the desk is told that the assistant is off, and the rest of the API is unchanged. On the AWS host a key has since been set for both processes, so the assistant answers there too. The server is still not served to anyone outside that host.
 - The trail joins the question to its calls by time and actor, not by one correlation id: the server issues its own ids (`mcp-…`).
 
 | Claim | Evidence |
@@ -83,3 +83,24 @@ What it costs:
 | Over HTTP the key is presented and the server's four tools are listed; with another key nothing is; in the container stack the server is reached by its service name | `tests/unit/staff_assistant/test_mcp_client.py` |
 | With the platform's server behind it, a node is checked by the platform's rule, a credit is quoted and nothing is applied, an argument out of bounds is refused by the server, and the call is in the trail | `tests/integration/test_staff_assistant_mcp.py` |
 | Staff only, 6 questions a minute each and 20 for all staff; on record without the question's words; said plainly, and kept on record, when the tools, the model or the connection to the tools fail | `tests/integration/api/test_staff_assistant_api.py`, `test_role_matrix.py` |
+
+## Amendment, 1 December 2026: a conversation, and a longer turn
+
+On the AWS demo a member of staff asked "customer router AL-AX18 is ot having wifi". The assistant gave the router model as the node to check, the server refused it, and the next turn ran out of its 8 s. Nor could the member of staff then add "it's on BLR-OLT-0010": every question started from nothing.
+
+1. **A conversation, kept by the desk.** The page keeps the questions answered and their answers until a member of staff clears them or someone else signs in. With each question it sends back the latest that fit: at most 8, each answer cut to 1,500 characters, 6,000 characters in all. The API checks those bounds, masks every question and answer in it as it masks the question, and gives it to the model as data, before the question, on every turn. The model is told that it is not evidence: it tells what a follow-up is about (which node, which router), and the tools are called again for anything stated now. The platform keeps none of it. The trail counts the earlier questions and keeps none of their words.
+2. **A turn may take 20 s.** The gateway's 8 s is for reading a customer's message. A staff turn that chooses among tools and reads what they returned took longer on the demo. The question's 45 s is unchanged and still bounds the whole.
+3. **A router model is not a node.** The server's description of `node_id` says so, and a router model given as a node is refused as one, with what to ask for instead. The assistant's instructions say that when a customer's service or router is not working, their node is checked first, and a guide's steps are given only once it is clear; without the node, the assistant asks for it.
+
+What it costs:
+
+- More text to the model: the conversation goes again with every turn of a question, up to about 6,500 characters of what staff sent.
+- What masking misses in a question, such as a name or a street, goes to the provider again with each later question of the conversation, until it is cleared.
+- A member of staff writes what the desk sends back, and could forge an earlier answer. That moves only the answer given to the same person; the tools still only read.
+
+| Claim | Evidence |
+|---|---|
+| The conversation sent with a question is bounded, masked before it reaches the model, given to every turn as data that cannot close its wrapper, and on record by its length alone | `tests/integration/api/test_staff_assistant_api.py`, `tests/unit/staff_assistant/test_loop.py`, `tests/unit/llm/test_openai_tool_turns.py` |
+| The desk sends back no more than the API takes, and keeps the conversation in the page alone | `tests/unit/staff_assistant/test_desk_conversation.py` |
+| A staff turn has 20 s, within the question's 45 s | `tests/unit/staff_assistant/test_loop.py`, `tests/unit/llm/test_openai_tool_turns.py` |
+| A router model given as a node is refused as a router model | `tests/integration/test_mcp_server.py` |

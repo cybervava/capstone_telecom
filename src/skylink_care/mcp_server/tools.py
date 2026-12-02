@@ -243,7 +243,7 @@ class CareTools:
                 )
             node = await self._reference.get_node(node_id)
             if node is None or node.service_type is None:
-                raise Refused(f"{node_id} is not a node the platform knows to serve customers")
+                raise Refused(await self._not_a_node(node_id))
             decision = await self._diagnostics.node_state(node_id, node.service_type, audit=audit)
             status = _status_of(node_id, decision)
             return status, {"state": status.state, "reason": status.reason}
@@ -453,6 +453,18 @@ class CareTools:
             raise
         await note("OK", summary)
         return result
+
+    async def _not_a_node(self, node_id: str) -> str:
+        """Why a node id is refused. A client's model that has only a router's model code may
+        try it as a node; it is told what it gave, so that it asks for the node instead of
+        trying another."""
+        routers = {guide.device_model.upper() for guide in await self._index.guides()}
+        if node_id.upper() in routers:
+            return (
+                f"{node_id} is a router model, not a network node: ask for the node that serves"
+                " the customer"
+            )
+        return f"{node_id} is not a node the platform knows to serve customers"
 
     async def _backlog(self) -> BacklogView | None:
         try:

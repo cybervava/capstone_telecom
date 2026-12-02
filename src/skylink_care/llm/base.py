@@ -151,6 +151,21 @@ class GuideProvider(Protocol):
 
 # --- a conversation with tools (the staff desk's assistant) ---------------------------------------
 
+# How long one turn of the staff assistant may take. Longer than the gateway's limit for a
+# customer's message: nothing stands in for a staff turn, as the rules do for that reading, and
+# a person waits for it. The question as a whole has a deadline of its own.
+STAFF_TURN_TIMEOUT_SECONDS = 20.0
+
+
+@dataclass(frozen=True)
+class EarlierQuestion:
+    """A question asked earlier in the same conversation at the staff desk, and the answer the
+    desk was shown. The desk keeps the conversation and sends it with the next question; the
+    platform keeps none of it."""
+
+    question: str
+    answer: str
+
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -201,7 +216,8 @@ class Exchange:
 @runtime_checkable
 class ToolModel(Protocol):
     """A provider that can be given tools. Each turn is asked afresh with the whole history, so
-    the provider keeps nothing between turns."""
+    the provider keeps nothing between turns. ``earlier`` is the conversation before this
+    question, already masked; ``history`` is this question's own turns and tool results."""
 
     name: str
     model: str
@@ -212,6 +228,7 @@ class ToolModel(Protocol):
         history: Sequence[Exchange],
         tools: Sequence[ToolSpec],
         *,
+        earlier: Sequence[EarlierQuestion] = (),
         system_prompt: str,
         tools_allowed: bool,
     ) -> tuple[ModelTurn, Usage]: ...

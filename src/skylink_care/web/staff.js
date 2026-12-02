@@ -4,7 +4,10 @@
 import { api, messageItem, node, trailItem } from "./shared.js";
 
 const el = (id) => document.getElementById(id);
-const state = { token: null, role: null, who: null, timer: null, open: null };
+// conversation: the last questions to the platform that were answered, oldest first, as many as
+// are sent back with the next; chat: which conversation this is, counted up each time one is
+// cleared.
+const state = { token: null, role: null, who: null, timer: null, open: null, conversation: [], chat: 0 };
 const REFRESH_MS = 3000;
 
 const call = (path, options = {}) => api(path, { ...options, token: state.token });
@@ -262,13 +265,18 @@ el("sign-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const role = el("role").value;
   const name = el("name").value.trim().toLowerCase();
+  const who = `${role}:${name}`;
   try {
     const signed = await api("/v1/dev/token", { method: "POST", body: { role, name, staff_key: el("staff-key").value } });
-    Object.assign(state, { token: signed.token, role, who: `${role}:${name}` });
+    // What someone else asked, or was about to ask, is not left on the desk for the next person.
+    // The same person signing in again keeps their conversation.
+    if (who !== state.who) {
+      clearConversation();
+      el("ask-question").value = "";
+    }
+    Object.assign(state, { token: signed.token, role, who });
     el("staff-key").value = "";
     closeCase();
-    // What someone else asked is not left on the desk for the next person.
-    clearAsk();
     clearInterval(state.timer);
     state.timer = setInterval(refresh, REFRESH_MS);
     await refresh();
@@ -298,7 +306,10 @@ el("done-form").addEventListener("submit", async (event) => {
 
 // --- ask the platform ----------------------------------------------------------------------------
 // A model answers from the platform's read-only tools (its MCP server). Every call it made is
-// shown in order, with what came back, above its answer.
+// shown in order, with what came back, above its answer. The conversation is kept on this page
+// until it is cleared or someone else signs in, and the last questions answered are sent back
+// with each new one, so that a follow-up ("and BLR-OLT-0003?") is understood. The platform keeps
+// none of it.
 
 const NETWORK_STATES = new Set(["ACTIVE", "CONFIRMED_CLEAR", "UNKNOWN"]);
 const ENDED = {
@@ -306,7 +317,12 @@ const ENDED = {
   MODEL_FAILED: "The model did not answer.",
   DEADLINE: "The question ran out of time.",
 };
+// What is sent back with a question: the API's own limits (api/schemas.py).
+const EARLIER_QUESTIONS = 8;
+const EARLIER_ANSWER_CHARS = 1500;
+const EARLIER_CHARS = 6000;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const motion = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 function argumentsOf(made) {
   if (!made.arguments) return "arguments the model wrote were not readable";
@@ -342,23 +358,73 @@ function callItem(made, index) {
   );
 }
 
-function showAnswer(result) {
-  el("ask-calls").replaceChildren(...result.calls.map(callItem));
-  el("ask-answer").hidden = false;
-  el("ask-answer").dataset.outcome = result.outcome;
-  el("ask-answer-text").textContent = result.answer
-    ?? `No answer. ${ENDED[result.outcome] ?? ""}${result.error ? ` (${result.error})` : ""}`;
-  el("ask-meta").textContent = `${result.model ?? "no model"} · ${plural(result.turns, "turn")} · ${plural(result.calls.length, "tool call")}`;
+// The questions answered so far, as they are sent back: the latest that fit in what the API
+// takes, oldest first, each answer cut to its length. Lengths are counted in characters, as the
+// API counts them, so that no character is cut in two.
+function earlierOf(conversation) {
+  const sent = [];
+  let room = EARLIER_CHARS;
+  for (const { question, answer } of conversation.slice(-EARLIER_QUESTIONS).reverse()) {
+    const cut = Array.from(answer).slice(0, EARLIER_ANSWER_CHARS);
+    const size = Array.from(question).length + cut.length;
+    if (size > room) break;
+    room -= size;
+    sent.unshift({ question, answer: cut.join("") });
+  }
+  return sent;
 }
 
-function clearAsk() {
-  el("ask-status").textContent = "";
-  el("ask-calls").replaceChildren();
-  el("ask-answer").hidden = true;
+// One question and, once it comes, the calls and the answer: drawn at once, filled in later.
+function exchangeItem(question) {
+  const calls = node("ol", { className: "calls" });
+  calls.setAttribute("aria-label", "Tools the model called, in order");
+  const text = node("p", { className: "answer__text", text: "Asking. The model may call several tools before it answers." });
+  const meta = node("p", { className: "hint" });
+  const reply = node("div", { className: "answer", dataset: { outcome: "PENDING" } }, text, meta);
+  const item = node("li", { className: "exchange" }, node("p", { className: "exchange__question", text: question }), calls, reply);
+  return { item, calls, reply, text, meta };
 }
+
+function showAnswer(view, result, shownEarlier) {
+  view.calls.replaceChildren(...result.calls.map(callItem));
+  view.reply.dataset.outcome = result.outcome;
+  view.text.textContent = result.answer
+    ?? `No answer. ${ENDED[result.outcome] ?? ""}${result.error ? ` (${result.error})` : ""}`;
+  const context = shownEarlier ? ` · ${plural(shownEarlier, "earlier question")} shown` : "";
+  view.meta.textContent = `${result.model ?? "no model"} · ${plural(result.turns, "turn")} · ${plural(result.calls.length, "tool call")}${context}`;
+}
+
+function showRefusal(view, error) {
+  view.reply.dataset.outcome = "NOT_ASKED";
+  view.text.textContent = `Not answered: ${error.message}`;
+}
+
+function toNewest() {
+  const thread = el("ask-thread");
+  thread.scrollTo({ top: thread.scrollHeight, behavior: motion() });
+}
+
+function clearConversation() {
+  // An answer still on its way belongs to the conversation that was cleared: it is dropped, and
+  // the next question need not wait for it.
+  state.chat += 1;
+  state.conversation = [];
+  el("ask-thread").replaceChildren();
+  el("ask-status").textContent = "";
+  el("ask-clear").disabled = true;
+  el("ask").disabled = false;
+}
+
+el("ask-clear").addEventListener("click", () => {
+  clearConversation();
+  el("ask-status").textContent = "Cleared. The next question starts a new conversation.";
+  el("ask-question").focus();
+});
 
 el("ask-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  // One question at a time: Ctrl+Enter submits the form even while the button is disabled.
+  if (el("ask").disabled) return;
   if (!state.token) {
     el("ask-status").textContent = "Sign in first.";
     return;
@@ -368,17 +434,33 @@ el("ask-form").addEventListener("submit", async (event) => {
     el("ask-status").textContent = "Write the question first.";
     return;
   }
-  clearAsk();
+  const chat = state.chat;
+  const earlier = earlierOf(state.conversation);
+  const view = exchangeItem(question);
+  el("ask-thread").append(view.item);
+  el("ask-clear").disabled = false;
+  el("ask-question").value = "";
+  el("ask-status").textContent = "";
   el("ask").disabled = true;
-  el("ask-status").textContent = "Asking. The model may call several tools before it answers.";
+  toNewest();
   try {
-    showAnswer(await call("/v1/staff-assistant/questions", { method: "POST", body: { question } }));
-    el("ask-status").textContent = "";
+    const result = await call("/v1/staff-assistant/questions", { method: "POST", body: { question, earlier } });
+    if (chat !== state.chat) return;
+    showAnswer(view, result, earlier.length);
+    // Only what was answered is sent back with the next question, and no more than is sent.
+    if (result.answer?.trim()) {
+      state.conversation = [...state.conversation, { question, answer: result.answer }].slice(-EARLIER_QUESTIONS);
+    }
   } catch (error) {
-    el("ask-status").textContent = `Not answered: ${error.message}`;
+    if (chat !== state.chat) return;
+    showRefusal(view, error);
+    // The words are given back, to ask again.
+    if (!el("ask-question").value) el("ask-question").value = question;
   } finally {
-    el("ask").disabled = false;
+    // A cleared conversation's answer leaves the button to the question asked since.
+    if (chat === state.chat) el("ask").disabled = false;
   }
+  toNewest();
 });
 
 // Ctrl+Enter (or ⌘+Enter) asks; Enter alone starts a new line.

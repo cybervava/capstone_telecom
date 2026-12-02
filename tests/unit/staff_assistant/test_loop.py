@@ -18,6 +18,8 @@ import pytest
 
 from skylink_care.api.ratelimit import per_minute
 from skylink_care.llm.base import (
+    STAFF_TURN_TIMEOUT_SECONDS,
+    EarlierQuestion,
     Exchange,
     LLMProviderError,
     ModelTurn,
@@ -26,9 +28,10 @@ from skylink_care.llm.base import (
     TriageReading,
     Usage,
 )
-from skylink_care.llm.gateway import LLMGateway
+from skylink_care.llm.gateway import DEFAULT_TIMEOUT_SECONDS, LLMGateway
 from skylink_care.llm.offline import OfflineProvider
 from skylink_care.staff_assistant.loop import (
+    DEADLINE_SECONDS,
     MAX_CALLS_PER_TURN,
     MAX_NAME_CHARS,
     MAX_RESULT_CHARS,
@@ -61,6 +64,7 @@ class Asked:
     tools: tuple[ToolSpec, ...]
     system_prompt: str
     tools_allowed: bool
+    earlier: tuple[EarlierQuestion, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -92,11 +96,14 @@ class ScriptedModel:
         history: Sequence[Exchange],
         tools: Sequence[ToolSpec],
         *,
+        earlier: Sequence[EarlierQuestion] = (),
         system_prompt: str,
         tools_allowed: bool,
     ) -> tuple[ModelTurn, Usage]:
         self.asked.append(
-            Asked(question, tuple(history), tuple(tools), system_prompt, tools_allowed)
+            Asked(
+                question, tuple(history), tuple(tools), system_prompt, tools_allowed, tuple(earlier)
+            )
         )
         scripted = self._turns.pop(0)
         if isinstance(scripted, Exception):
@@ -225,6 +232,51 @@ async def test_personal_data_in_a_question_never_reaches_the_model() -> None:
     assert "98450" not in shown
     # What the tools need is not personal and stays as written.
     assert NODE in shown
+
+
+FOLLOW_UP = "The customer's AL-AX18 has no Wi-Fi"
+SO_FAR = (
+    EarlierQuestion(f"Is there an outage on {NODE}?", f"{NODE}: an outage is confirmed."),
+    EarlierQuestion("And the credit for 6 hours on $60?", "A quotation: $50.00, policy 2026.1."),
+)
+
+
+async def test_every_turn_of_a_follow_up_is_shown_the_conversation_so_far() -> None:
+    model = ScriptedModel(asks(call("check_network_status", node_id=NODE)), answer("Still down."))
+
+    await assistant(model, StandInTools()).ask(
+        FOLLOW_UP, earlier=SO_FAR, correlation_id="assistant-test"
+    )
+
+    assert [turn.earlier for turn in model.asked] == [SO_FAR, SO_FAR]
+    assert [turn.question for turn in model.asked] == [FOLLOW_UP, FOLLOW_UP]
+
+
+async def test_a_question_that_starts_a_conversation_is_shown_none() -> None:
+    model = ScriptedModel(answer("Ask me about a node."))
+
+    await asked(model, StandInTools())
+
+    assert model.asked[0].earlier == ()
+
+
+async def test_personal_data_in_the_conversation_so_far_never_reaches_the_model() -> None:
+    so_far = (
+        EarlierQuestion("Customer C1234567 on 98450 12345 has no internet", "Which node?"),
+        EarlierQuestion(NODE, "I cannot look up 98450 12345; I checked the node."),
+    )
+    model = ScriptedModel(answer("ok"))
+
+    await assistant(model, StandInTools()).ask(
+        "And now?", earlier=so_far, correlation_id="assistant-test"
+    )
+
+    shown = " ".join(f"{turn.question} {turn.answer}" for turn in model.asked[0].earlier)
+    assert "C1234567" not in shown
+    assert "98450" not in shown
+    # What the tools need, and the answers' own words, stay as written.
+    assert NODE in shown
+    assert "Which node?" in shown
 
 
 async def test_the_tokens_of_every_turn_are_counted_with_the_model_and_the_prompt() -> None:
@@ -413,12 +465,30 @@ async def test_a_model_that_fails_ends_the_question_with_the_calls_made_so_far()
 
 async def test_a_model_too_slow_for_its_turn_is_given_up_on() -> None:
     model = ScriptedModel(Slow(answer("late"), seconds=5.0))
-    staff = StaffAssistant(LLMGateway(model, timeout_seconds=0.05), StandInTools())
+    staff = StaffAssistant(LLMGateway(model, staff_timeout_seconds=0.05), StandInTools())
 
     result = await staff.ask("Is it down?", correlation_id="assistant-test")
 
     assert result.outcome is Outcome.MODEL_FAILED
     assert result.error == "timeout"
+
+
+async def test_a_staff_turn_has_more_time_than_the_reading_of_a_customers_message() -> None:
+    """Nothing stands in for a staff turn, as the rules do for a customer's reading: a person
+    waits for it, within the question's deadline."""
+    model = ScriptedModel(Slow(answer("in time"), seconds=0.2))
+    gateway = LLMGateway(model, timeout_seconds=0.05, staff_timeout_seconds=2.0)
+
+    result = await StaffAssistant(gateway, StandInTools()).ask(
+        "Is it down?", correlation_id="assistant-test"
+    )
+
+    assert result.outcome is Outcome.ANSWERED
+    assert result.answer == "in time"
+
+
+def test_a_staff_turn_fits_inside_a_questions_deadline() -> None:
+    assert DEFAULT_TIMEOUT_SECONDS < STAFF_TURN_TIMEOUT_SECONDS < DEADLINE_SECONDS
 
 
 async def test_a_question_that_runs_past_its_deadline_ends_with_what_was_found() -> None:

@@ -149,7 +149,11 @@ async def test_the_inputs_of_a_tool_are_typed_and_bounded_in_its_schema(client: 
     assert quote["outage_minutes"]["maximum"] == 60 * 24 * 92
     search = by_name["search_router_guide"]["properties"]
     assert search["problem"]["maxLength"] == 500
-    assert "pattern" in by_name["check_network_status"]["properties"]["node_id"]
+    node_id = by_name["check_network_status"]["properties"]["node_id"]
+    assert "pattern" in node_id
+    # A client's model reads this: what a node id looks like, and that a router's is not one.
+    assert "BLR-OLT-0002" in node_id["description"]
+    assert "not a router model" in node_id["description"]
 
 
 async def test_the_server_says_what_its_answers_may_be_used_for(client: Connected) -> None:
@@ -209,6 +213,18 @@ async def test_a_node_the_platform_does_not_know_is_refused(client: Connected) -
     said = await refused(client, "check_network_status", node_id="OLT-NOWHERE-999")
 
     assert "not a node the platform knows" in said
+
+
+@pytest.mark.parametrize("given", ["AL-AX18", "al-ax18"])
+async def test_a_router_model_given_for_a_node_is_refused_as_a_router_model(
+    client: Connected, given: str
+) -> None:
+    """A model that has only a router's model code may try it as a node. It is told what it
+    gave, so that it asks for the node instead of trying another."""
+    said = await refused(client, "check_network_status", node_id=given)
+
+    assert f"{given} is a router model, not a network node" in said
+    assert "node that serves the customer" in said
 
 
 @pytest.mark.parametrize("node_id", ["", "OLT 1; DROP TABLE nodes", "x" * 80, "../admin"])

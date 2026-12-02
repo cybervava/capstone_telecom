@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 RequestId = Annotated[
     str, StringConstraints(pattern=r"^[A-Za-z0-9_.:\-]{8,128}$", strip_whitespace=True)
@@ -48,11 +48,43 @@ class HandoffDoneIn(_In):
     note: Annotated[str, StringConstraints(max_length=500, strip_whitespace=True)] | None = None
 
 
+StaffQuestion = Annotated[
+    str, StringConstraints(min_length=3, max_length=500, strip_whitespace=True)
+]
+# How much of a conversation the desk sends back with a question (staff.js keeps to the same):
+# the last questions answered, each with its answer cut to a length, and no more than will fit in
+# all. The conversation goes to the model again on every turn of the question, so its size is
+# what a question costs.
+EARLIER_QUESTIONS = 8
+EARLIER_ANSWER_CHARS = 1_500
+EARLIER_CHARS = 6_000
+
+
+class EarlierQuestionIn(_In):
+    """A question asked earlier in the conversation, and the answer the desk was shown."""
+
+    question: StaffQuestion
+    answer: Annotated[
+        str, StringConstraints(min_length=1, max_length=EARLIER_ANSWER_CHARS, strip_whitespace=True)
+    ]
+
+
 class StaffQuestionIn(_In):
     """A question of a member of staff for the staff assistant: a few words, at most a
-    paragraph."""
+    paragraph. ``earlier`` is the conversation before it, oldest first, as the desk keeps it
+    until it is cleared: the platform keeps none of it."""
 
-    question: Annotated[str, StringConstraints(min_length=3, max_length=500, strip_whitespace=True)]
+    question: StaffQuestion
+    earlier: Annotated[tuple[EarlierQuestionIn, ...], Field(max_length=EARLIER_QUESTIONS)] = ()
+
+    @model_validator(mode="after")
+    def _the_conversation_fits(self) -> Self:
+        size = sum(len(turn.question) + len(turn.answer) for turn in self.earlier)
+        if size > EARLIER_CHARS:
+            raise ValueError(
+                f"the conversation sent is {size} characters; at most {EARLIER_CHARS} are taken"
+            )
+        return self
 
 
 class ContactAccepted(BaseModel):

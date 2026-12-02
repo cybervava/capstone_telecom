@@ -223,9 +223,10 @@ select {
 /* Ask the platform: a question, the tools the model called in order with what came back, and
    its answer. Accent = a call answered; brick = a call refused or not made. */
 .panel--ask {
-  grid-column: 1 / -1; background: var(--paper-raised); border: 1px solid var(--rule); padding: var(--gap);
+  grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); background: var(--paper-raised); border: 1px solid var(--rule); padding: var(--gap);
   box-shadow: 0 1px 0 var(--rule), 0 18px 40px -28px oklch(22% 0.02 260 / 0.45);
 }
+.panel--ask .panel__head { flex-wrap: wrap; }
 .panel--ask .hint { margin: 0; max-width: 90ch; }
 .ask textarea { font-family: var(--sans); min-height: 3.4rem; }
 .chip[data-state="tools"], .chip[data-state="quote"] { color: var(--accent); background: var(--accent-wash); }
@@ -250,12 +251,27 @@ select {
 
 .answer { display: grid; gap: 0.45rem; padding: 0.85rem 1rem; background: var(--paper); border: 1px solid var(--rule); border-left: 6px solid var(--ink); }
 .answer[data-outcome]:not([data-outcome="ANSWERED"]) { border-left-color: var(--unknown); }
+.answer[data-outcome="PENDING"] { border-left-color: var(--rule); color: var(--ink-soft); font-style: italic; }
 .answer p { margin: 0; }
-#ask-answer-text { white-space: pre-wrap; max-width: 90ch; }
+.answer__text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 90ch; }
+
+/* The conversation: each question on the right, as a customer's are in a case, then the calls
+   the model made and its answer. It scrolls by itself, so that the question box stays put. */
+.panel--ask .panel__head .chip { margin-right: auto; }
+.exchanges {
+  list-style: none; margin: 0; padding: 0 0.3rem 0 0; display: grid; gap: 1.1rem;
+  max-height: min(70vh, 52rem); overflow-y: auto; overscroll-behavior: contain;
+}
+.exchanges:empty::before { content: "No questions yet."; color: var(--ink-soft); font-style: italic; font-family: var(--serif); }
+.exchange { display: grid; gap: 0.5rem; animation: arrive 260ms var(--ease) both; }
+.exchange__question {
+  justify-self: end; max-width: 62ch; margin: 0; padding: 0.6rem 0.85rem;
+  background: var(--ink); color: var(--paper-raised); white-space: pre-wrap; overflow-wrap: anywhere;
+}
 
 @media (max-width: 44rem) {
   .ask { grid-template-columns: 1fr; }
   .call { grid-template-columns: 1.6rem minmax(0, 1fr); }
   .call .chip { grid-column: 2; }
 }
-@media (prefers-reduced-motion: reduce) { .call { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .call, .exchange { animation: none; } }

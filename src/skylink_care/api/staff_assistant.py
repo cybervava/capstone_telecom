@@ -1,12 +1,13 @@
 """The staff desk's question to the platform: a model answers from the read-only tools of the
 platform's MCP server, and the desk is shown every call it made beside its answer.
 
-Any member of staff may ask, so many questions a minute each and so many all together. What is
-kept in the audit trail
-is who asked, how long the question was, which tools were called and how it ended; the words of
-the question and of the answer are not kept, as the MCP server keeps no words of a problem
-description. Each tool call is in the trail as well, recorded by the MCP server under its own
-client name.
+Any member of staff may ask, so many questions a minute each and so many all together. The desk
+keeps the conversation until it is cleared and sends it back with each question, so that a
+follow-up can be understood; the platform keeps none of it. What is kept in the audit trail is
+who asked, how long the question was, how many earlier questions came with it, which tools were
+called and how it ended; the words of the questions and of the answers are not kept, as the MCP
+server keeps no words of a problem description. Each tool call is in the trail as well,
+recorded by the MCP server under its own client name.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from skylink_care.api.ratelimit import RateLimiter
 from skylink_care.api.schemas import StaffQuestionIn, ok
 from skylink_care.db.audit import AuditEntry, AuditRepository
 from skylink_care.db.database import Database
+from skylink_care.llm.base import EarlierQuestion
 from skylink_care.staff_assistant.build import Unavailable
 from skylink_care.staff_assistant.loop import StaffAnswer, StaffAssistant
 from skylink_care.staff_assistant.mcp_client import ToolsUnreachable
@@ -67,8 +69,11 @@ def register_staff_assistant_routes(
             )
         correlation_id = f"assistant-{uuid4().hex}"
         started = time.monotonic()
+        earlier = tuple(EarlierQuestion(turn.question, turn.answer) for turn in body.earlier)
         try:
-            answer = await assistant.ask(body.question, correlation_id=correlation_id)
+            answer = await assistant.ask(
+                body.question, earlier=earlier, correlation_id=correlation_id
+            )
         except ToolsUnreachable as exc:
             log.warning("staff_assistant_tools_unreachable", correlation_id=correlation_id)
             await audit.append(
@@ -119,7 +124,12 @@ def _entry(
         actor=f"staff:{principal.subject}",
         step=STEP,
         outcome=outcome,
-        inputs={"question_chars": len(body.question), "role": principal.role.value},
+        inputs={
+            "question_chars": len(body.question),
+            "role": principal.role.value,
+            # How long the conversation before it was: never its words.
+            "earlier_questions": len(body.earlier),
+        },
         outputs=outputs,
         model=answer.model if answer else None,
         prompt_version=answer.prompt_version if answer else None,
